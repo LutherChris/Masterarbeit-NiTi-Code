@@ -52,7 +52,7 @@ def calc_coords(u: list,
                 nks: int,
                 minangle: float=0,
                 maxangle: float=360,
-                decimals: int = 12):
+                decimals: int=12):
     """
     - Definiert lineare Pfade in einer Ebene orthogal zu einem Einheitsvektor u
     
@@ -134,6 +134,56 @@ def calc_coords(u: list,
 # ######################################################################################
 
 # --------------------------------------------------------------------------------------
+# Hilfsfunktion für Volumenelemente
+# --------------------------------------------------------------------------------------
+
+def diffs_1d(arr: list,
+             phi_2pi: float = False):
+    """
+    - Berechnung der Gitterabstände in einem 1D-Array 
+    - Plausibilitätsprüfung bei Winkel
+    - Prüfung ob Summe der Teilabstände die Gesamtlänge ergibt
+
+    Args:
+        arr:        1D - numpy array der Koordinaten entlang einer Achse
+        phi_2pi:    Falls arr ein Winkel ist, fehlt der Abstand zwischen dem letzten und dem ersten Winkel. 
+                    (wegen endpoint=False) Der Abstand zwischen dem letzten und ersten Punkt der Liste wird berechnet.
+                    Dann wird eine Hälfte dem ersten und die andere dem letzten Punkt zugeordnet.
+    Return:
+        d:          numpy array mit den Gitterabständen
+    """
+    n = len(arr)
+    if n==1:
+        return np.array([0.0])
+    d = np.empty(n, dtype=float)
+
+    d[0] = 0.5 * np.abs(arr[1]-arr[0])
+    d[-1] = 0.5 * np.abs(arr[-1] - arr[-2])
+    for i in range(1, n-1):
+        d[i] = 0.5 * (np.abs(arr[i] - arr[i-1]) + np.abs(arr[i+1] - arr[i]))
+
+    if phi_2pi:
+        # Plausibilitätsprüfung
+        arr_sort = np.sort(arr)
+        if not np.array_equal(arr, arr_sort):
+            raise ValueError("ACHTUNG: phi-Liste ist nicht sortiert! Irgendo ist ein Code-Fehler.")
+        if arr[-1] - arr[0] >= 2*np.pi:
+            raise ValueError("arr[0] - arr[-1] >= 2*np.pi - Die Winkel liegen nicht innerhalb eines Kreises!")
+
+        phi_gap = np.abs(arr[0] + 2*np.pi - arr[-1])
+        d[0] = d[0] + 0.5*phi_gap
+        d[-1] = d[-1] + 0.5*phi_gap
+        expected_length = 2*np.pi
+    else:
+        expected_length = np.abs(arr[-1] - arr[0])
+
+    # Prüfung für Summe der Teilabstände
+    if not np.isclose(np.sum(d), expected_length, rtol=1e-12, atol=1e-12):
+        raise ValueError(f"Summe der Gitterabstände ({np.sum(d)}) espricht nicht der erwarteten Gesamtlänge ({expected_length})!")
+
+    return d
+
+# --------------------------------------------------------------------------------------
 # einfache Gitter
 # --------------------------------------------------------------------------------------
 
@@ -153,16 +203,17 @@ def regular_grid(k0: list,
         k_grid:         Vektoren des k-Gitters {kx_ky_kz}
         k_grid_center:  Vektoren des Gitters im Koordinatenursprung {x,y,z}
         coords:         Liste der kpoints Koordinaten für Quantum Espresso
+        dV_list:        Liste der Volumenelemente
     """
     k0 = np.array(k0)
 
     # prüfe, ob Kantenlängen ungerade sind
     if n[0] % 2 == 0:
-        raise ValueError("n[0]=n_t muss ungerade sein!")
+        raise ValueError("n[0] muss ungerade sein!")
     if n[1] % 2 == 0:
-        raise ValueError("n[0]=n_t muss ungerade sein!")
+        raise ValueError("n[1] muss ungerade sein!")
     if n[2] % 2 == 0:
-        raise ValueError("n[0]=n_t muss ungerade sein!")
+        raise ValueError("n[2] muss ungerade sein!")
     
     nkx = n[0]
     nky = n[1]
@@ -174,19 +225,31 @@ def regular_grid(k0: list,
 
     if nkx > 1 and nky > 1 and nkz > 1:
         print(f"----> festgelegte Gittergrenzen:")
-        print(f"----> (min(kx), max(kx), Punkteabstand = {(float(-p[0]), float(p[0]), float(abs((kx_lin[1]-kx_lin[0]))))}")
+        print(f"----> (min(kx), max(kx), Punkteabstand) = {(float(-p[0]), float(p[0]), float(abs((kx_lin[1]-kx_lin[0]))))}")
         print(f"----> (min(ky), max(ky), Punkteabstand) = {(float(-p[1]), float(p[1]), float(abs((ky_lin[1]-ky_lin[0]))))}")
         print(f"----> (min(kz), max(kz), Punkteabstand) = {(float(-p[2]), float(p[2]), float(abs((kz_lin[1]-kz_lin[0]))))}")
 
     k_grid = []
     k_grid_center = [] # wird für die Rotation des Gitters benötigt
-    for kx in kx_lin:
-        for ky in ky_lin:
-            for kz in kz_lin:
+    dV_list = []
+
+    dx_lin = diffs_1d(kx_lin)
+    dy_lin = diffs_1d(ky_lin)
+    dz_lin = diffs_1d(kz_lin)    
+    jacobi = 1.0
+
+    for ix, kx in enumerate(kx_lin):
+        for iy, ky in enumerate(ky_lin):
+            for iz, kz in enumerate(kz_lin):
                 k_grid.append(np.array([kx, ky, kz]) + k0)
                 k_grid_center.append(np.array([kx, ky, kz]))
+                # Volumenelement
+                dV = jacobi * dx_lin[ix] * dy_lin[iy] * dz_lin[iz]
+                dV_list.append(dV)
+
     k_grid = np.vstack(k_grid)
     k_grid_center = np.vstack(k_grid_center)
+    dV_list = np.array(dV_list)
     print(f"----> Anzahl der k-Punkte: {len(k_grid)}")
     #x_vals = np.unique(k_grid_center[:, 0])
     #print(f"----> Schritte der Datenpunkte im k_grid_center:\n{x_vals}")
@@ -196,7 +259,7 @@ def regular_grid(k0: list,
         kvec = np.round(k, decimals)
         c = str(kvec[0])+" "+str(kvec[1])+" "+str(kvec[2])+" "+str(1.0) # 1.0: gleichmäßige Gewichtung in QE
         coords.append(c)  
-    return k_grid, k_grid_center, coords
+    return k_grid, k_grid_center, coords, dV_list
 
 def cylindrical_grid(k0: list,
                      z_axis: str,
@@ -228,21 +291,21 @@ def cylindrical_grid(k0: list,
         k_grid:         Vektoren des k-Gitters {kx_ky_kz}
         k_grid_center:  Vektoren des Gitters im Koordinatenursprung {x,y,z}
         coords:         Liste der kpoints Koordinaten für Quantum Espresso
+        dV_list:        Liste der Volumenelemente
     """
     # Maximum der Koordinatenachsen
     r_max = p[0]
     z_max = p[2]
     k0 = np.array(k0)
+    n_r = n[0]
+    n_phi_max = n[1]
+    n_z = n[2]
 
     # Anzahl der Punkte pro Koordinatenachse
     #if n[1] % 2 == 0:
     #    raise ValueError("n[0]=n_phi muss ungerade sein!")
     if n[2] % 2 == 0:
         raise ValueError("n[0]=n_z muss ungerade sein!")
-    
-    n_r = n[0]
-    n_phi_max = n[1]
-    n_z = n[2]
 
     # Richtung der z-Achse
     def kx_ky_kz(r, phi, z):
@@ -268,6 +331,7 @@ def cylindrical_grid(k0: list,
     # gleichmäßige Verteilung der Punkte in phi-Richtung:
     if n_phi_min == None:
         phi_lin = np.linspace(0, 2*np.pi, n_phi_max, endpoint=False)
+        dphi_lin = diffs_1d(phi_lin, phi_2pi=True) # Abstände in phi-Richtung
 
     # (optional ungleiche) Verteilung der Punkte entlang des Radius:
     if (R_dense is not None) and (r_sigma is not None):
@@ -285,39 +349,51 @@ def cylindrical_grid(k0: list,
     # Definition des Gitters und Verteilung der phi-Werte
     k_grid = []
     k_grid_center = []
-    for r in r_lin:
+    dV_list = []
+
+    dr_lin = diffs_1d(r_lin) # Abstände in r-Richtung
+    dz_lin = diffs_1d(z_lin) # Abstände in z-Richtung
+
+    for ir, r in enumerate(r_lin):
+        jacobi = r # Jakobi-Determinante
         if n_phi_min is not None:
             # Verteilung der phi in Abhängigkeit des Radius
             n_phi_r = max(int(n_phi_max*(r/r_max)), n_phi_min)
-            phi_offset = np.pi/4
+            phi_offset = np.pi/phi_sym
             phi_sector = np.linspace(0, 2*np.pi/phi_sym, n_phi_r, endpoint=False)
             phi_offsets = np.arange(phi_sym) * (2*np.pi/phi_sym)
             phi_lin = (phi_sector[None, :] + phi_offsets[:, None]+ phi_offset).ravel()
             phi_lin = np.sort(phi_lin) # Sortierung wichtig für QE
-        for z in z_lin:
-            for phi in phi_lin:
+            dphi_lin = diffs_1d(phi_lin, phi_2pi=True) # Abstände in phi-Richtung
+    
+        for iz, z in enumerate(z_lin):
+            for iphi, phi in enumerate(phi_lin):
                 kx, ky, kz = kx_ky_kz(r, phi, z)
                 k_grid.append(np.array([kx, ky, kz]) + k0)
                 k_grid_center.append(np.array([kx, ky, kz]))
+                # Volumenelement
+                dV = jacobi * dr_lin[ir] * dphi_lin[iphi] * dz_lin[iz]
+                dV_list.append(dV)
 
     k_grid = np.vstack(k_grid)
     k_grid_center = np.vstack(k_grid_center)
+    dV_list = np.array(dV_list)
 
-    print(f"----> mittlere Gitterabstände | Anzahl der Datenpunkte")
-    print(f"----> mittlerer Gitterabstand in t-Richtung: {np.mean(np.abs(np.diff(z_lin)))} | N_t={len(z_lin)}")
-    print(f"----> mittlerer Gitterabstand in rho-Richtung: {np.mean(np.abs(np.diff(r_lin)))} | N_rho={len(r_lin)}")
-    print(f"----> mittlerer Gitterabstand in phi-Richtung: {np.mean(np.abs(np.diff(phi_lin)))} | N_phi={len(phi_lin)}")
+    print(f"----> Anzahl der k-Punkte: {len(k_grid)}")
+    print(f"----> mittlere Gitterabstände der letzten Iteration | Anzahl der Datenpunkte | kleinster Gitterabstand")
+    print(f"----> mittlerer Gitterabstand in t-Richtung: {np.mean(np.abs(np.diff(z_lin)))} | N_t={len(z_lin)} | {np.min(np.abs(np.diff(z_lin)))}")
+    print(f"----> mittlerer Gitterabstand in rho-Richtung: {np.mean(np.abs(np.diff(r_lin)))} | N_rho={len(r_lin)} | {np.min(np.abs(np.diff(r_lin)))}")
+    print(f"----> mittlerer Gitterabstand in phi-Richtung: {(180/np.pi)*np.mean(np.abs(np.diff(phi_lin)))}° | N_phi={len(phi_lin)} | {(180/np.pi)*np.min(np.abs(np.diff(phi_lin)))}°")
     #print(f"----> Gitter in t-Richtung:\n{z_lin}")
     #print(f"----> Gitter in rho-Richtung:\n{r_lin}")
     #print(f"----> Gitter in phi-Richtung:\n{(180/np.pi)*phi_lin}")
-    print(f"----> Anzahl der k-Punkte: {len(k_grid)}")
 
     coords = []
     for k in k_grid:
         kvec = np.round(k, decimals)
         c = str(kvec[0])+" "+str(kvec[1])+" "+str(kvec[2])+" "+str(1.0)
         coords.append(c)
-    return k_grid, k_grid_center, coords
+    return k_grid, k_grid_center, coords, dV_list
 
 # --------------------------------------------------------------------------------------
 # Laden der Pfade an verschiedenen Punkten 1,2,3 für Pfad-Gitter
@@ -337,6 +413,8 @@ def load_path(modeltype_path, t_lin, a_coeffs=None, b_coeffs=None):
     elif modeltype_path=="path_point2A":
         # Pfad r(t):
         r = pathmodels.r_point2A(t_lin) #shape(n,3)
+        dr = pathmodels.dr_point2A(t_lin) #shape(n,3)
+        v = np.linalg.norm(dr, axis=1)
         # Der Tangentenvektor liegt in 111-Richtung
         T = np.array([1.0, 1.0, 1.0])
         T = T / np.linalg.norm(T) # Normierung
@@ -355,6 +433,8 @@ def load_path(modeltype_path, t_lin, a_coeffs=None, b_coeffs=None):
     elif modeltype_path=="path_point3":
         # Pfad r(t):
         r = pathmodels.r_point3(t_lin) #shape(n,3)
+        dr = pathmodels.dr_point3(t_lin) #shape(n,3)
+        v = np.linalg.norm(dr, axis=1)
         # Der Tangentenvektor liegt in 001-Richtung
         T = np.array([0, 0, 1.0])
         T = T / np.linalg.norm(T) # Normierung
@@ -372,6 +452,8 @@ def load_path(modeltype_path, t_lin, a_coeffs=None, b_coeffs=None):
     elif modeltype_path=="path_point1_center":
         # Pfad r(t):
         r = pathmodels.r_point1_center(t_lin) #shape(n,3)
+        dr = pathmodels.dr_point1_center(t_lin) #shape(n,3)
+        v = np.linalg.norm(dr, axis=1)
         # Der Tangentenvektor liegt in 001-Richtung
         T = np.array([1.0, 0, 0])
         T = T / np.linalg.norm(T) # Normierung
@@ -388,7 +470,7 @@ def load_path(modeltype_path, t_lin, a_coeffs=None, b_coeffs=None):
         kappa = np.tile(0, (len(t_lin), 1))
     else:
         raise ValueError(f"Falscher Parameter: modeltype_path={modeltype_path}; verfügbar:\n path_point1 \n path_point2A \n path_point3 \n path_point1_center")
-    return r, T, B, N, kappa
+    return r, T, B, N, kappa, v
 
 def load_path_point2B(modeltype_path, t_lin, a_coeffs, phi):
     """
@@ -447,6 +529,7 @@ def path_grid(modeltype_path: str,
         k_grid_center:  Vektoren des Gitters im Koordinatenursprung {x,y,z}
         coords:         Liste der kpoints Koordinaten für Quantum Espresso
         t_grid_center:  Vektoren des Gitters in Pfadkoordinaten {t, rho, phi}
+        dV_list:        Liste der Volumenelemente
     """
     # Maximum der Koordinatenachsen
     t_max = p[0]
@@ -489,19 +572,22 @@ def path_grid(modeltype_path: str,
 
     # Pfad und Frenetsches Dreibei
         
-    r, T, B, N, kappa = load_path(modeltype_path, t_lin, a_coeffs, b_coeffs)
+    r, T, B, N, kappa, v = load_path(modeltype_path, t_lin, a_coeffs, b_coeffs)
 
     # Definition des Gitters und Verteilung der phi-Werte
     k_grid = []
     k_grid_center = []
     t_grid_center = []
+    dV_list = []
+    dt_lin = diffs_1d(t_lin)
+    drho_lin = diffs_1d(rho_lin)
 
     for i in range(len(t_lin)):
-        for rho in rho_lin:
+        for irho, rho in enumerate(rho_lin):
             if n_phi_min is not None:
                 # Verteilung der phi in Abhängigkeit des Radius
                 n_phi_rho = max(int(n_phi_max*(rho/rho_max)), n_phi_min)
-                phi_offset = np.pi/4
+                phi_offset = np.pi/phi_sym
                 phi_sector = np.linspace(0, 2*np.pi/phi_sym, n_phi_rho, endpoint=False)
                 phi_offsets = np.arange(phi_sym) * (2*np.pi/phi_sym)
                 phi_lin = (phi_sector[None, :] + phi_offsets[:, None]+ phi_offset).ravel()
@@ -512,33 +598,38 @@ def path_grid(modeltype_path: str,
                 phi_offsets = np.arange(phi_sym) * (2*np.pi/phi_sym)
                 phi_lin = (phi_sector[None, :] + phi_offsets[:, None]).ravel()
                 phi_lin = np.sort(phi_lin) # Sortierung wichtig für QE
-            for phi in phi_lin:
+            dphi_lin = diffs_1d(phi_lin, phi_2pi=True)
+            for iphi, phi in enumerate(phi_lin):
                 x = r[i, 0] + rho*np.sin(phi)*N[i,0] + rho*np.cos(phi)*B[i,0]
                 y = r[i, 1] + rho*np.sin(phi)*N[i,1] + rho*np.cos(phi)*B[i,1]
                 z = r[i, 2] + rho*np.sin(phi)*N[i,2] + rho*np.cos(phi)*B[i,2]
                 k_grid_center.append(np.array([x,y,z]))
                 k_grid.append(np.array([x,y,z])+k0)
                 t_grid_center.append(np.array([t_lin[i], rho, phi]))
+                jacobi = np.abs(v[i]*rho*(1-rho*np.sin(phi)*kappa[i]))
+                dV = jacobi * dt_lin[i] * drho_lin[irho] * dphi_lin[iphi]
+                dV_list.append(dV)
     
     k_grid = np.vstack(k_grid)
     k_grid_center = np.vstack(k_grid_center)
     t_grid_center = np.vstack(t_grid_center)
+    dV_list = np.array(dV_list)
 
-    print(f"----> mittlere Gitterabstände | Anzahl der Datenpunkte")
-    print(f"----> mittlerer Gitterabstand in t-Richtung: {np.mean(np.abs(np.diff(t_lin)))} | N_t={len(t_lin)}")
-    print(f"----> mittlerer Gitterabstand in rho-Richtung: {np.mean(np.abs(np.diff(rho_lin)))} | N_rho={len(rho_lin)}")
-    print(f"----> mittlerer Gitterabstand in phi-Richtung: {(180/np.pi)*np.mean(np.abs(np.diff(phi_lin)))}° | N_phi={len(phi_lin)}")
+    print(f"----> Anzahl der k-Punkte: {len(k_grid)}")
+    print(f"----> mittlere Gitterabstände der letzen Iteration | Anzahl der Datenpunkte | kleinster Gitterabstand")
+    print(f"----> mittlerer Gitterabstand in t-Richtung: {np.mean(np.abs(np.diff(t_lin)))} | N_t={len(t_lin)} | {np.min(np.abs(np.diff(t_lin)))}")
+    print(f"----> mittlerer Gitterabstand in rho-Richtung: {np.mean(np.abs(np.diff(rho_lin)))} | N_rho={len(rho_lin)} | {np.min(np.abs(np.diff(rho_lin)))}")
+    print(f"----> mittlerer Gitterabstand in phi-Richtung: {(180/np.pi)*np.mean(np.abs(np.diff(phi_lin)))}° | N_phi={len(phi_lin)} | {(180/np.pi)*np.min(np.abs(np.diff(phi_lin)))}°")
     #print(f"----> Gitter in t-Richtung:\n{t_lin}")
     #print(f"----> Gitter in rho-Richtung:\n{rho_lin}")
     #print(f"----> Gitter in phi-Richtung:\n{(180/np.pi)*phi_lin}")
-    print(f"----> Anzahl der k-Punkte: {len(k_grid)}")
     
     coords = []
     for k in k_grid:
         kvec = np.round(k, decimals)
         c = str(kvec[0])+" "+str(kvec[1])+" "+str(kvec[2])+" "+str(1.0) # 1.0: gleichmäßige Gewichtung in QE
         coords.append(c) 
-    return k_grid, k_grid_center, coords, t_grid_center
+    return k_grid, k_grid_center, coords, t_grid_center, dV_list
 
 def path_grid_semi_regular(modeltype_path:str,
                            k0: list,
@@ -569,6 +660,7 @@ def path_grid_semi_regular(modeltype_path:str,
         coords:             Liste der kpoints Koordinaten für Quantum Espresso
         t_grid_center:      Vektoren des Gitters in Pfadkoordinaten {t, rho, phi}
         v_grid_center:      Vektoren der Komponenten {t, vN, vB}
+        dV_list:            Liste der Volumenelemente
     """
     # Maximum der Koordinatenachsen
     t_max = p[0]
@@ -586,14 +678,20 @@ def path_grid_semi_regular(modeltype_path:str,
     vN_lin = np.linspace(-vN_max, vN_max, n_vN)
     vB_lin = np.linspace(-vB_max, vB_max, n_vB)
 
-    r, T, B, N, kappa = load_path(modeltype_path, t_lin, a_coeffs, b_coeffs)
+    r, T, B, N, kappa, v = load_path(modeltype_path, t_lin, a_coeffs, b_coeffs)
     k_grid = []
     k_grid_center = []
     t_grid_center = []
     v_grid_center = []
+    dV_list = []
+    dt_lin = diffs_1d(t_lin)
+    dvN_lin = diffs_1d(vN_lin)
+    dvB_lin = diffs_1d(vB_lin)
+
     for i in range(len(t_lin)):
-        for vN in vN_lin:
-            for vB in vB_lin:
+        for ivN, vN in enumerate(vN_lin):
+            jacobi = np.abs(v[i]*(1-vN*kappa[i]))
+            for ivB, vB in enumerate(vB_lin):
                 x = r[i,0] + vN*N[i,0] + vB*B[i,0]
                 y = r[i,1] + vN*N[i,1] + vB*B[i,1]
                 z = r[i,2] + vN*N[i,2] + vB*B[i,2]
@@ -603,27 +701,30 @@ def path_grid_semi_regular(modeltype_path:str,
                 k_grid.append(np.array([x,y,z])+k0)
                 t_grid_center.append(np.array([t_lin[i], rho, phi]))
                 v_grid_center.append(np.array([t_lin[i], vN, vB]))
+                dV = jacobi * dt_lin[i] * dvN_lin[ivN] * dvB_lin[ivB]
+                dV_list.append(dV)
 
     k_grid = np.vstack(k_grid)
     k_grid_center = np.vstack(k_grid_center)
     t_grid_center = np.vstack(t_grid_center)
     v_grid_center = np.vstack(v_grid_center)
+    dV_list = np.array(dV_list)
 
-    print(f"----> mittlere Gitterabstände | Anzahl der Datenpunkte")
+    print(f"----> Anzahl der k-Punkte: {len(k_grid)}")
+    print(f"----> mittlere Gitterabstände der letzen Iteration | Anzahl der Datenpunkte")
     print(f"----> mittlerer Gitterabstand in t-Richtung: {np.mean(np.abs(np.diff(t_lin)))} | N_t={len(t_lin)}")
     print(f"----> mittlerer Gitterabstand in vN-Richtung: {np.mean(np.abs(np.diff(vN_lin)))} | N_vN={len(vN_lin)}")
     print(f"----> mittlerer Gitterabstand in vB-Richtung: {np.mean(np.abs(np.diff(vB_lin)))} | N_vB={len(vB_lin)}")
     #print(f"----> Gitter in t-Richtung:\n{t_lin}")
     #print(f"----> Gitter in rho-Richtung:\n{vN_lin}")
     #print(f"----> Gitter in phi-Richtung:\n{(180/np.pi)*vB_lin}")
-    print(f"----> Anzahl der k-Punkte: {len(k_grid)}")
     
     coords = []
     for k in k_grid:
         kvec = np.round(k, decimals)
         c = str(kvec[0])+" "+str(kvec[1])+" "+str(kvec[2])+" "+str(1.0) # 1.0: gleichmäßige Gewichtung in QE
         coords.append(c) 
-    return k_grid, k_grid_center, coords, t_grid_center, v_grid_center
+    return k_grid, k_grid_center, coords, t_grid_center, v_grid_center, dV_list
 
 # Speziell für Punkt 2 unter Berücksichtigung von Pfad 2B
 
@@ -770,6 +871,7 @@ def path_grid_2B(k0: list,
         k_grid_center:      Vektoren des Gitters im Koordinatenursprung {x,y,z}
         coords:             Liste der kpoints Koordinaten für Quantum Espresso
         t_grid_center:      Vektoren des Gitters in Pfadkoordinaten {t, rho, phi}
+        dV_list:            Liste der Volumenelemente
     """
     if n[0] % 2 == 0:
         raise ValueError("n[0]=n_t muss ungerade sein!")
@@ -789,7 +891,7 @@ def path_grid_2B(k0: list,
     t_lin = np.linspace(-t_max, t_max, n_t)
     
     # Pfade laden
-    rA, T, B, N, kappa = load_path("path_point2A", t_lin)                  # shape: (n_t, 3)
+    rA, T, B, N, kappa, v = load_path("path_point2A", t_lin)                  # shape: (n_t, 3)
     rB1, rhoB, _ = load_path_point2B("path_point2B", t_lin, a_coeffs, 0)           # shape: (n_t, 3)
     rB2, _ , _ = load_path_point2B("path_point2B", t_lin, a_coeffs, (2/3)*np.pi)   # shape: (n_t, 3)
     rB3, _, _ = load_path_point2B("path_point2B", t_lin, a_coeffs, (4/3)*np.pi)    # shape: (n_t, 3)
@@ -800,17 +902,23 @@ def path_grid_2B(k0: list,
     t_lin = t_lin[mask]
     rA, B, N = rA[mask,:], B[mask, :], N[mask, :]
     rB1, rB2, rB3 = rB1[mask,:], rB2[mask,:], rB3[mask,:]
+    kappa = kappa[mask]
+    v = v[mask]
         
     # Definition des Gitters
     k_grid = []
     k_grid_center = []
     t_grid_center = []
     rho_lin = []
+    dV_list = [] # Volumenelemente
 
+    dt_lin = diffs_1d(t_lin)
     for i_t, t in enumerate(t_lin):
         # Verteilung der rho und phi-Werte mit optionaler Symmetrie und Gauß-Dichte in Abhängigkeit von t
         rho_phi, phi_lin = make_rho_phi_grid(n_rhoA, rhoA_max, rhoB[i_t], rho_sigma0, rho_sigmaB, n_phi, phi_sym, phi_sigma, no_rho0)
+        dphi_lin = diffs_1d(phi_lin, phi_2pi=True)
         for i_phi, phi in enumerate(phi_lin):
+            drho_lin = diffs_1d(rho_phi[i_phi,:])
             for i_rho, rho in enumerate(rho_phi[i_phi,:]):
                 x = rA[i_t, 0] + rho*np.sin(phi)*N[i_t,0] + rho*np.cos(phi)*B[i_t,0]
                 y = rA[i_t, 1] + rho*np.sin(phi)*N[i_t,1] + rho*np.cos(phi)*B[i_t,1]
@@ -819,10 +927,14 @@ def path_grid_2B(k0: list,
                 k_grid.append(np.array([x,y,z])+k0)
                 t_grid_center.append(np.array([t, rho, phi]))
                 rho_lin.append(rho)
+                jacobi = np.abs(v[i_t]*rho*(1-rho*np.sin(phi)*kappa[i_t]))
+                dV = jacobi * dt_lin[i_t] * drho_lin[i_rho] * dphi_lin[i_phi]
+                dV_list.append(dV)
     
     k_grid = np.vstack(k_grid)
     k_grid_center = np.vstack(k_grid_center)
     t_grid_center = np.vstack(t_grid_center)
+    dV_list = np.array(dV_list)
 
     print(f"----> mittlere Gitterabstände | Anzahl der Datenpunkte")
     print(f"----> mittlerer Gitterabstand in t-Richtung: {np.mean(np.abs(np.diff(t_lin)))} | N_t={len(t_lin)}")
@@ -855,7 +967,7 @@ def path_grid_2B(k0: list,
         c = str(kvec[0])+" "+str(kvec[1])+" "+str(kvec[2])+" "+str(1.0) # 1.0: gleichmäßige Gewichtung in QE
         coords.append(c) 
 
-    return k_grid, k_grid_center, coords, t_grid_center
+    return k_grid, k_grid_center, coords, t_grid_center, dV_list
 
 # --------------------------------------------------------------------------------------
 # Rotation des Gitters
@@ -1116,7 +1228,6 @@ def change_config_namelist(path_in: str,
         new_file.write(line)
     new_file.close()
     shutil.copyfile(tmp_file_path, path_in)
-
 
 def change_config_kpoints(path_in: str,
                           new_values: list,
@@ -1390,7 +1501,7 @@ def calc_mme(p_str: str,
 # Koordinatentransformationen
 # ######################################################################################
 
-def scale_grid(df: list,
+def scale_grid(df: pd.DataFrame,
                k_grid_center: list,
                p: list,
                grid_type: str):
@@ -1421,7 +1532,7 @@ def scale_grid(df: list,
     df.insert(2, "z_scaled", z_scaled)
     return df
 
-def path_transformation(df: list,
+def path_transformation(df: pd.DataFrame,
                         a_coeffs: list,
                         b_coeffs: list,
                         modeltype_path: str,
@@ -1461,19 +1572,19 @@ def path_transformation(df: list,
     # Berechne neue Koordinaten und füge sie dem Dataframe hinzu
     if modeltype_path=="path_point1":
         t = pathmodels.find_t_for_xyz(x_ax, y_ax, z_ax, pathmodels.r_point1, bounds, xatol, a=a_coeffs, b=b_coeffs)
-        r, T, B, N, kappa = load_path(modeltype_path, t, a_coeffs, b_coeffs)
+        r, T, B, N, kappa, v = load_path(modeltype_path, t, a_coeffs, b_coeffs)
         V = pathmodels.v_vector(x_ax, y_ax, z_ax, r)
     elif modeltype_path=="path_point2A":
         t = pathmodels.find_t_for_xyz(x_ax, y_ax, z_ax, pathmodels.r_point2A, bounds, xatol)
-        r, T, B, N, kappa = load_path(modeltype_path, t)
+        r, T, B, N, kappa, v = load_path(modeltype_path, t)
         V = pathmodels.v_vector(x_ax, y_ax, z_ax, r)
     elif modeltype_path=="path_point3":
         t = pathmodels.find_t_for_xyz(x_ax, y_ax, z_ax, pathmodels.r_point3, bounds, xatol)     
-        r, T, B, N, kappa = load_path(modeltype_path, t)
+        r, T, B, N, kappa, v = load_path(modeltype_path, t)
         V = pathmodels.v_vector(x_ax, y_ax, z_ax, r)
     elif modeltype_path=="path_point1_center":
         t = pathmodels.find_t_for_xyz(x_ax, y_ax, z_ax, pathmodels.r_point1_center, bounds, xatol)
-        r, T, B, N, kappa = load_path(modeltype_path, t)
+        r, T, B, N, kappa, v = load_path(modeltype_path, t)
         V = pathmodels.v_vector(x_ax, y_ax, z_ax, r)
     else:
         raise ValueError(f"Falscher Parameter: modeltype_path={modeltype_path}; verfügbar:\n path_point1 \n path_point2A \n path_point3 \n path_point1_center")
@@ -1503,7 +1614,8 @@ def model_xml_to_df(k0: list,
                     datlabel: str,
                     bandnumbers: list = None,
                     t_grid: list = None,
-                    v_grid: list = None):
+                    v_grid: list = None,
+                    dV_list: list = None):
     """
     - lädt Daten aus der xml-Datei von QE und die Vektoren des k-Gitters im Koordinatenursprung
     - Funktion vergleicht fermi-Energien zwischen scf-Rechnung und nscf-Rechnung
@@ -1519,6 +1631,7 @@ def model_xml_to_df(k0: list,
                         Werden genau zwei Bänder gewählt, wird die Differenz berechnet.
         t_grid:         Vektoren des Gitters im Pfad-Koordinatensystem {t,rho,phi}
         v_grid:         Vektoren der Komponenten {t, vN, vB}
+        dV_list:        Liste der Volumenelemente
     Return:
         df:             unveränderte Daten der xml-Datei als Dataframe, inklusive der Gitter im Zentrum und k0
         new:            Dataframe nach Auswahl bestimmter Bänder und Umrechnung in eV
@@ -1601,11 +1714,17 @@ def model_xml_to_df(k0: list,
         df["vN"] = np.ones_like(df["x"])
         df["vB"] = np.ones_like(df["x"])
 
+    # Füge Volumenelemente der Koordinaten hinzu
+    if dV_list is not None:
+        df["dV"] = dV_list
+    else:
+        df["dV"] = np.zeros_like(df["x"])
+
     # -------------------------------------------------------------------
 
     # Erzeuge Dataframe
     if bandnumbers is not None:
-        new = df[["x", "y", "z", "kx", "ky", "kz", "kx0", "ky0", "kz0", "t", "rho", "phi", "vN", "vB","fermi_energy"]].copy()
+        new = df[["x", "y", "z", "kx", "ky", "kz", "kx0", "ky0", "kz0", "t", "rho", "phi", "vN", "vB", "dV", "fermi_energy"]].copy()
         for i in range(len(bandnumbers)):
                 new[f"band{i}"] = (df[f"band{bandnumbers[i]}"] - df["fermi_energy"])/units.eV
         
@@ -1869,7 +1988,7 @@ def mme_to_df(p_str: str,
     
     return df
 
-def merge_df_dfmme(df: list,
+def merge_df_dfmme(df: pd.DataFrame,
                    df_mme: list):
     """ 
     - dann werden die k-Punkte beider Dataframes zugeordnet und die MME dem Dataframe der Energie hinzugefügt
@@ -1910,7 +2029,7 @@ def merge_df_dfmme(df: list,
 # Berechnung statistischer Größen für die Matrix-Impuls-Elemente
 # --------------------------------------------------------------------------------------
 
-def mme_statistics(df: list,
+def mme_statistics(df: pd.DataFrame,
                    df_key: str):
     """
     - Funktion berechnet statische Werte der Matrix-Impuls-Elemente von QE
@@ -1942,33 +2061,33 @@ def mme_statistics(df: list,
     print(f"----> relativer Maximalfehler   {df_key}:   {p_rel}\n")
 
 # --------------------------------------------------------------------------------------
-# Berechnung zusätzlicher Größen für das Dataframe
+# Berechnung der Leitfähigkeit pro Punkt-Umgebung
 # --------------------------------------------------------------------------------------
 
 def sigma_k_inter(omega: float,
                   temperature: float,
                   eta: float, 
-                  df: list,
+                  df: pd.DataFrame,
                   df_original: list,
                   bandnumbers: list,
-                  unit_cell_volume: float):
+                  unit_cell_volume: float,
+                  spin_degeneracy: int = 2):
     """
     - Berechnung für Interband-Beiträge
     - Berechnung der Summanten der Kubo-Greenwood-Formel pro k-Wert
     - Ergebnisse des Leitfähigkeitstensors für jeden k-Wert werden als neue Spalten dem Dataframe hinzugefügt
     Args:
-        omega:          Frequenz in rad/s
-        temperature:    Temperatur in K
-        eta:            positiver Parameter in rad/s
-        df:             Pandas Dataframe für MME in (a.u.)
-        df_original:    Pandas Dataframe der Energien in Hartree
-        bandnumbers:    Liste ausgewählter Bänder
-        unit_cell_volume: Volumen der Einheitszelle in (a.u.)^3
+        omega:              Frequenz in rad/s
+        temperature:        Temperatur in K
+        eta:                positiver Parameter in rad/s
+        df:                 Pandas Dataframe für MME in (a.u.)
+        df_original:        Pandas Dataframe der Energien in Hartree
+        bandnumbers:        Liste ausgewählter Bänder
+        unit_cell_volume:   Volumen der Einheitszelle in (a.u.)^3
+        spin_degeneracy:    Spin-Faktor = 2, wenn nicht anders in der QE-Rechnung definiert
     Return:
         df:             Das um die Tensoreinträg erweiterte Dataframe
     """    
-    print("- Berechnung der Interband-Beiträge")
-    print("----> k-weise Berechnung der Kubo-Greenwood-Formel")
 
     for c in ("kx", "ky", "kz"):
         if c not in df.columns or c not in df_original.columns:
@@ -1976,11 +2095,11 @@ def sigma_k_inter(omega: float,
 
     if not df.index.equals(df_original.index):
         raise ValueError("Zeilenindizes von df und df_original sind nicht identisch "
-                        "- die Zuordnung Impulselement -> Bandenergie waere falsch!")
+                        "- die Zuordnung Impulselement -> Bandenergie wäre falsch!")
 
     if not np.allclose(df[["kx","ky","kz"]].to_numpy(),
                     df_original[["kx","ky","kz"]].to_numpy(), atol=1e-10):
-        raise ValueError("Die k-Werte von df und df_original stimmen nicht ueberein!")
+        raise ValueError("Die k-Werte von df und df_original stimmen nicht überein!")
         
     # benötigte Konstanten
     kb = 3.166811563562458e-06 # [kb]=Hartree/K
@@ -2001,9 +2120,10 @@ def sigma_k_inter(omega: float,
     omega_Ha = hbar * (omega + 1j * eta) / Ha          # Frequenz in Hartree
     occ = {n: fermifunc(temperature, df_original[f"band{n}"]) for n in bandnumbers}
     en  = {n: df_original[f"band{n}"] for n in bandnumbers}
-    factor = -1j * ee**2 / (vcell * hbar * a0)         # = e²/(ħa₀) · (-i/V)
+    factor = -1j * spin_degeneracy * ee**2 / (vcell * hbar * a0)         # = e²/(ħa₀) · (-i/V)
 
     axis = ["px", "py", "pz"]
+    new_cols = {}
 
     # Interbandbeiträge
     for a1 in axis:       # Index alpha
@@ -2026,45 +2146,48 @@ def sigma_k_inter(omega: float,
                         part_nm.append( ((fn - fm) / delta) * pp / (omega_Ha + delta) )
             sum_nm = sum(part_nm)            
             sum_nm_scaled = sum_nm*factor
-            df[f"sigma_inter_{a1}{a2}"] = sum_nm_scaled
-            df[f"sigma_inter_{a1}{a2}_abs"] = np.abs(sum_nm_scaled.to_numpy())
-            df[f"sigma_inter_{a1}{a2}_real"] = np.real(sum_nm_scaled.to_numpy())
-            df[f"sigma_inter_{a1}{a2}_imag"] = np.imag(sum_nm_scaled.to_numpy())
+            new_cols[f"sigma_inter_{a1}{a2}"] = sum_nm_scaled
+            new_cols[f"sigma_inter_{a1}{a2}_abs"] = np.abs(sum_nm_scaled)
+            new_cols[f"sigma_inter_{a1}{a2}_real"] = np.real(sum_nm_scaled)
+            new_cols[f"sigma_inter_{a1}{a2}_imag"] = np.imag(sum_nm_scaled)
             
     # Mittelwert über alle Matrix-Elemente pro k-Punkt
-    cols = ["sigma_inter_pxpx", "sigma_inter_pypy", "sigma_inter_pzpz"]
-    df["sigma_inter_trace"] = df[cols].sum(axis=1) / 3        # Tr(σ)/3
-    df["sigma_inter_trace_abs"] = np.abs(df["sigma_inter_trace"].to_numpy())
-    df["sigma_inter_trace_real"] = np.real(df["sigma_inter_trace"].to_numpy())
-    df["sigma_inter_trace_imag"] = np.imag(df["sigma_inter_trace"].to_numpy())
+    trace = (new_cols["sigma_inter_pxpx"] + new_cols["sigma_inter_pypy"] + new_cols["sigma_inter_pzpz"]) / 3
+    new_cols["sigma_inter_trace"] = trace
+    new_cols["sigma_inter_trace_abs"] = np.abs(trace)
+    new_cols["sigma_inter_trace_real"] = np.real(trace)
+    new_cols["sigma_inter_trace_imag"] = np.imag(trace)
+
+    new_df = pd.DataFrame(new_cols, index=df.index)
+    df = pd.concat([df.copy(), new_df], axis=1)
 
     return df
 
 def sigma_k_intra(omega: float,
                   temperature: float,
                   eta: float, 
-                  df: list,
+                  df: pd.DataFrame,
                   df_original: list,
                   bandnumbers: list,
-                  unit_cell_volume: float):
+                  unit_cell_volume: float,
+                  spin_degeneracy: int = 2):
     """
     - Berechnung für Intraband-Beiträge
     - Berechnung der Summanten der Kubo-Greenwood-Formel pro k-Wert
     - Ergebnisse des Leitfähigkeitstensors für jeden k-Wert werden als neue Spalten dem Dataframe hinzugefügt
     Args:
-        omega:          Frequenz in rad/s
-        temperature:    Temperatur in K
-        eta:            positiver Parameter in rad/s
-        df:             Pandas Dataframe für MME in (a.u.)
-        df_original:    Pandas Dataframe der Energien in Hartree
-        bandnumbers:    Liste ausgewählter Bänder
-        unit_cell_volume: Volumen der Einheitszelle in (a.u.)^3
+        omega:              Frequenz in rad/s
+        temperature:        Temperatur in K
+        eta:                positiver Parameter in rad/s
+        df:                 Pandas Dataframe für MME in (a.u.)
+        df_original:        Pandas Dataframe der Energien in Hartree
+        bandnumbers:        Liste ausgewählter Bänder
+        unit_cell_volume:   Volumen der Einheitszelle in (a.u.)^3
+        spin_degeneracy:    Spin-Faktor = 2, wenn nicht anders in der QE-Rechnung definiert
     Return:
         df:             Das um die Tensoreinträg erweiterte Dataframe
     """    
-    print("- Berechnung der Intraband-Beiträge")
-    print("----> k-weise Berechnung der Kubo-Greenwood-Formel")
-
+  
     for c in ("kx", "ky", "kz"):
         if c not in df.columns or c not in df_original.columns:
             raise KeyError(f"Spalte '{c}' fehlt in df oder df_original.")
@@ -2095,12 +2218,12 @@ def sigma_k_intra(omega: float,
 
     omega_Ha = hbar * (omega + 1j * eta) / Ha          # Frequenz in Hartree
     occ = {n: fermifunc(temperature, df_original[f"band{n}"]) for n in bandnumbers}
-    factor = -1j * ee**2 / (vcell * hbar * a0)         # = e²/(ħa₀) · (-i/V)
 
     axis = ["px", "py", "pz"]
+    new_cols = {}
 
     # Intrabandbeiträge
-    factor = 1j * ee**2 / (vcell * hbar * a0 * omega_Ha * kb * temperature)
+    factor = 1j * spin_degeneracy * ee**2 / (vcell * hbar * a0 * omega_Ha * kb * temperature)
     for a1 in axis:       # Index alpha
         for a2 in axis:   # Index beta
             # xx, xy, xz, yx, yy, yz, zx, zy, zz
@@ -2117,35 +2240,56 @@ def sigma_k_intra(omega: float,
                 part_nm.append( fn*(1-fn)*pp )
             sum_nm = sum(part_nm)            
             sum_nm_scaled = sum_nm*factor
-            df[f"sigma_intra_{a1}{a2}"] = sum_nm_scaled
-            df[f"sigma_intra_{a1}{a2}_abs"] = np.abs(sum_nm_scaled.to_numpy())
-            df[f"sigma_intra_{a1}{a2}_real"] = np.real(sum_nm_scaled.to_numpy())
-            df[f"sigma_intra_{a1}{a2}_imag"] = np.imag(sum_nm_scaled.to_numpy())
+            new_cols[f"sigma_intra_{a1}{a2}"] = sum_nm_scaled
+            new_cols[f"sigma_intra_{a1}{a2}_abs"] = np.abs(sum_nm_scaled.to_numpy())
+            new_cols[f"sigma_intra_{a1}{a2}_real"] = np.real(sum_nm_scaled.to_numpy())
+            new_cols[f"sigma_intra_{a1}{a2}_imag"] = np.imag(sum_nm_scaled.to_numpy())
             
     # Mittelwert über alle Matrix-Elemente pro k-Punkt
-    cols = ["sigma_intra_pxpx", "sigma_intra_pypy", "sigma_intra_pzpz"]
-    df["sigma_intra_trace"] = df[cols].sum(axis=1) / 3        # Tr(σ)/3
-    df["sigma_intra_trace_abs"] = np.abs(df["sigma_intra_trace"].to_numpy())
-    df["sigma_intra_trace_real"] = np.real(df["sigma_intra_trace"].to_numpy())
-    df["sigma_intra_trace_imag"] = np.imag(df["sigma_intra_trace"].to_numpy())
+    trace = (new_cols["sigma_intra_pxpx"] + new_cols["sigma_intra_pypy"] + new_cols["sigma_intra_pzpz"]) / 3
+    new_cols["sigma_intra_trace"] = trace
+    new_cols["sigma_intra_trace_abs"] = np.abs(trace)
+    new_cols["sigma_intra_trace_real"] = np.real(trace)
+    new_cols["sigma_intra_trace_imag"] = np.imag(trace)
+
+    new_df = pd.DataFrame(new_cols, index=df.index)
+    df = pd.concat([df.copy(), new_df], axis=1)
 
     return df
 
-def sigma(df: list,
-          weights: list,
-          atol_weights: float = 1e-9):
+def sigma_weights(df: pd.DataFrame,
+                  lambdaP: int,
+                  unit_cell_volume: float):
+    """ 
+    - Berechnung der Gewichte für die Kubo-Greenwood-Formel
+    - Gewichte werden dem Pandas Dataframe hinzugefügt
 
-    print("Berechnung der makroskopischen Leitfähigkeit")
-    if weights: 
-        print("----> Berechnung über Gewichte")
-        if not abs(sum(weights)- 1.0) <= atol_weights:
-            raise ValueError(f"Summe über alle Gewichte ist nicht kleiner als {atol_weights}")
-        if len(weights) != len(df):
-            raise ValueError("Anzahl der Gewichte entspricht nicht der Anzahl der k-Punkte")
-        print(f"----> Summer über alle Gewichte ist kleiner als {atol_weights} und die Anzahl der Gewichte stimmt mit der Anzahl er k-Punkte überein. ")
-    else:
-        print(f"----> Keine Gewichte gesetzt: Summe über k wird mit 1/nk normiert. nk={len(df)}")
-    
+    Args:
+        df:                 Pandas Dataframe
+        lambdaP:            Multiplikationsfaktor durch Symmetrie (z.B. Punkt 1 kommt 24 mal in der BZ vor)
+        unit_cell_volume:   Volumen der Einheitszelle in (a.u.)
+    Return:
+        df:                 Das um die Gewichte erweiterte Dataframe
+    """
+    dV_list = np.array(df["dV"])
+    bz_volume = (2*np.pi)**3 / unit_cell_volume
+    weights = lambdaP * dV_list / bz_volume
+    df["weights"] = weights
+    return df
+
+def sigma(df: pd.DataFrame):
+    """
+    - Berechnung der makroskopischen Leitfähigkeit eines Punktes
+    - Summe über alle k-Punkt des Gitters mithilfe der Gewichte
+
+    Args:
+        df:     Pandas Dataframe
+    Return:
+        sigma:          Leitfähigkeitstensor gesamt
+        sigma_inter:    Interband-Anteil des Leitfähigkeitstensors
+        sigma:intra:    Intraband-Anteil des Leitfähigkeitstensors
+    """
+    weights = df["weights"]
     axis = ["px", "py", "pz"]
     sigma_inter = np.zeros((3,3), dtype=complex) # Nullmatrix
     sigma_intra = np.zeros((3,3), dtype=complex) # Nullmatrix
@@ -2154,71 +2298,104 @@ def sigma(df: list,
         for j, a2 in enumerate(axis):
             sigma_inter_a1a2 = df[f"sigma_inter_{a1}{a2}"]
             sigma_intra_a1a2 = df[f"sigma_intra_{a1}{a2}"]
-            if not weights:
-                inter = sum(sigma_inter_a1a2) / len(df)
-                intra = sum(sigma_intra_a1a2) / len(df)
-                sigma_inter[i][j] = inter
-                sigma_intra[i][j] = intra
-                sigma[i][j] = inter + intra
-            else:
-                inter = sum(sigma_inter_a1a2 * weights)
-                intra = sum(sigma_intra_a1a2 * weights)
-                sigma_inter[i][j] = inter
-                sigma_intra[i][j] = intra
-                sigma[i][j] = inter + intra
+            # Summe über k
+            inter = sum(sigma_inter_a1a2 * weights) 
+            intra = sum(sigma_intra_a1a2 * weights)
+            sigma_inter[i][j] = inter
+            sigma_intra[i][j] = intra
+            sigma[i][j] = inter + intra
+    return sigma, sigma_inter, sigma_intra
 
-    print(f"=======================================")
-    print(f"----> Inter + Intra | Sigma")
-    print(f"      Realteil:\n{sigma.real}")
-    print(f"      Imaginärteil:\n{sigma.imag}")
-    print(f" --------------------------------------")
-    print(f"----> Inter | Sigma")
-    print(f"      Realteil:\n{sigma_inter.real}")
-    print(f"      Imaginärteil:\n{sigma_inter.imag}")
-    print(f" --------------------------------------")
-    print(f"----> Intra | Sigma")
-    print(f"      Realteil:\n{sigma_intra.real}")
-    print(f"      Imaginärteil:\n{sigma_intra.imag}\n")
+# --------------------------------------------------------------------------------------
+# Berechnung der geamten Leitfähigkeit und anderer makroskopischer Größen
+# --------------------------------------------------------------------------------------
 
-    # Spur des Tensors
-    sigma_trace = (sigma[0][0]+sigma[1][1]+sigma[2,2])/3
-    print(f"=======================================")
-    print(f"----> Inter + Intra | Tr Sigma")
-    print(f"      {sigma_trace}\n  ~ {sigma_trace:.2e}")
+def df_to_sigma_tensors(df_sigma: pd.DataFrame):
+    """
+    - wandelt Pandes DataFrame in eine Liste aus Tensoren um ( shape(N, 3, 3) )
+    Args:
+        df_sigma:   DataFrame mit den Sigma-Einträgen für verschiedene Parameter-Kombinationen N
+    Return:
+        sigma:          Liste der Gesamt-Sigmas für verschiedene Parameter; shape (N, 3, 3)
+        sigma_inter:    Liste aus Interband-Sigmas für verschiedene Parameter; shape(N, 3, 3)
+        sigma_intra:    Liste aus Intraband-Sigmas für verschiedene Parameter; shape(N, 3, 3)
+    """
+    axis = ["px", "py", "pz"]
+    n_rows = len(df_sigma)
 
-    sigma_inter_trace = (sigma_inter[0][0]+sigma_inter[1][1]+sigma_inter[2,2])/3
-    print(f" --------------------------------------")
-    print(f"----> Inter | Tr Sigma")
-    print(f"      {sigma_inter_trace}\n  ~ {sigma_inter_trace:.2e}")
-    print(f" --------------------------------------")
-    sigma_intra_trace = (sigma_intra[0][0]+sigma_intra[1][1]+sigma_intra[2,2])/3
-    print(f"----> Intra | Tr Sigma")
-    print(f"      {sigma_intra_trace}\n  ~ {sigma_intra_trace:.2e}")
-    return sigma_trace, sigma_inter_trace
+    def tensor(prefix: str):
+        tensor = np.zeros((n_rows, 3,3), dtype=complex) # (N, 3, 3)
+
+        for i, a1 in enumerate(axis):
+            for j, a2 in enumerate(axis):
+                re = df_sigma[f"{prefix}_{a1}{a2}_real"].to_numpy()
+                im = df_sigma[f"{prefix}_{a1}{a2}_imag"].to_numpy()
+                tensor[:, i, j] = re + 1j*im
+        return tensor
+
+    sigma = tensor("sigma")
+    sigma_inter = tensor("sigma_inter")
+    sigma_intra = tensor("sigma_intra")
+
+    return sigma, sigma_inter, sigma_intra
 
 def n_complex(sigma_trace: complex,
               omega: float,
               epsilon_r: float):
+    """
+    - Berechnung des komplexen Brechungsindex
+    - Bei guten Metallen ist die Leitfähigkeit immer so groß, dass man das epsilon_r vernachlässigen darf. 
+      Das schreibt auch Czycholl in Kapitel 8.1.
+    Args:
+        sigma_trace:    Spur(Sigma)/3 des Leitfähigkeitstensors
+        omega:          Winkelfrequenz omega in (Rad/s)
+        epsilon_r:      epsilon_r  (dimensionslos)
+    Return:
+        n_complex:      komplexer Brechungsindex
+    """
     epsilon0 = 8.8541878188e-12
     n_complex = np.sqrt(epsilon_r + (1j*sigma_trace)/(omega*epsilon0))
-    print(f"      n: {n_complex}\n  ~ {n_complex:.2e}")
     return n_complex
 
-def alpha(sigma_trace: float,
-          n_complex: float):
+def alpha(sigma_trace: complex,
+          n_complex: complex):
+    """
+    - Berechnung des Absorptionskoeffizienten alpha (Kehrwert der Eindringtiefe)
+    - Berechnung der Eindringtiefe
+    Args:
+        sigma_trace:    Spur(Sigma)/3 des Leitfähigkeitstensors
+        n_complex:      komplexer Brechungsindex
+    Return:
+        alpha:          Absorptionskoeffizienten alpha in (1/m)
+        delta_alpha:    Eindringtiefe in (m)
+    """
     n_real = n_complex.real
     sigma_real = sigma_trace.real
     epsilon0 = 8.8541878188e-12
     c = 299792458
     alpha = sigma_real / (c*n_real*epsilon0)
-    print(f"      alpha: {alpha}\n  ~ {alpha:.2e}")
-    return alpha
+    delta_alpha = 1 / alpha
+    return alpha, delta_alpha
+
+def reflection_R(n_complex: complex):
+    """
+    - Berechnung der Reflektivität R
+    - Berechnung der Absorption A unter der Annahme, dass Transmission=T=0
+    Args:
+        n_complex:      komplexer Brechungsindex
+    Return:
+        R:      Reflektivität R
+        A:      Absorption A
+    """
+    R =  np.abs( (1-n_complex)/(1+n_complex) )**2
+    A = 1-R
+    return R, A
 
 # --------------------------------------------------------------------------------------
 # Berechnung des Schnittpunktes
 # --------------------------------------------------------------------------------------
 
-def model_find_intersect(df: list,
+def model_find_intersect(df: pd.DataFrame,
                          point: str):
     """
     - Funktion findet den Schnittpunkt der Bänder in der Nähe der Fermi-Energie
@@ -2254,7 +2431,7 @@ def model_find_intersect(df: list,
 # Hauptkomponentenanalyse
 # --------------------------------------------------------------------------------------
 
-def model_gradient(df: list,
+def model_gradient(df: pd.DataFrame,
                    energy: str):
     """
     - Funktion generiert ein 3D-Gitter aus der gewählten Spalte energy des Dataframes
@@ -2290,7 +2467,7 @@ def model_gradient(df: list,
     df_neu[f"grad_{energy}"] = np.sqrt(df_neu[f"dEdx_{energy}"]**2 + df_neu[f"dEdy_{energy}"]**2 + df_neu[f"dEdz_{energy}"]**2)
     return df_neu
 
-def model_mean_curv(df: list,
+def model_mean_curv(df: pd.DataFrame,
                     energy: str,
                     limit: float = 100):
     """
@@ -2309,7 +2486,7 @@ def model_mean_curv(df: list,
     normalized_vector = vector/np.linalg.norm(vector)
     print(f"----> normierter Mittelwert der Krümmungsvektoren für {energy}:\n{normalized_vector}")
 
-def model_PCA(df: list,
+def model_PCA(df: pd.DataFrame,
               energy: str):
     """
     - Funktion bestimmt die Hauptachsen der Energie-Variation durch Hauptkomponentenanalyse (PCA)
@@ -2332,7 +2509,7 @@ def model_PCA(df: list,
 # Zuschnitt des Dataframes vor der Modellierung
 # --------------------------------------------------------------------------------------
 
-def model_cut_000(df: list,
+def model_cut_000(df: pd.DataFrame,
                   coord_system: str):
     """
     - wenn coord_system="xyz" oder "xyz_scaled": entfernt x=y=z=0 aus den Daten (vor der Modellierung)
@@ -2344,17 +2521,17 @@ def model_cut_000(df: list,
     Return:
         df:     Pandas Dataframe mit den entfernten Koordinaten
     """
-    print(f"----> Alte Rho-Verteilung:\n {df["rho"].unique()}")
+    # print(f"----> Alte Rho-Verteilung:\n {df["rho"].unique()}")
     if (coord_system=="xyz") or (coord_system=="xyz_scaled"):
         df = df[~((df["x"] == 0) & (df["y"] == 0) & (df["z"] == 0))] 
         # ~ negiert die Bedingung
     elif coord_system=="path":
         df = df[~((df["rho"] == 0))]
-    print(f"----> Neue Rho-Verteilung:\n {df["rho"].unique()}")
+    # print(f"----> Neue Rho-Verteilung:\n {df["rho"].unique()}")
     print()
     return df
 
-def model_cut_df_to_thz_range(df: list,
+def model_cut_df_to_thz_range(df: pd.DataFrame,
                               cut_value_diff: float,
                               cut_value_bands: float,
                               coord_system: list,
@@ -2596,7 +2773,7 @@ def load_model(modeltype: str,
 # Berechnung des Modells (FIT)
 # --------------------------------------------------------------------------------------
 
-def model_solve_LS(df: list,
+def model_solve_LS(df: pd.DataFrame,
                    modeltype: str,
                    energy: str,
                    orders: list,
@@ -2700,7 +2877,7 @@ def model_solve_LS(df: list,
 
     return coeffs, False
 
-def model_a0_correction(df: list,
+def model_a0_correction(df: pd.DataFrame,
                         modeltype: str,
                         energy: str,
                         coeffs: list,
@@ -2761,7 +2938,7 @@ def model_a0_correction(df: list,
 # Speichern der Modell-Energien im pandas Dataframe
 # --------------------------------------------------------------------------------------
 
-def model_use_on_grid(df: list,
+def model_use_on_grid(df: pd.DataFrame,
                       energy: str,
                       modeltype: str,
                       orders: list,
@@ -2844,7 +3021,7 @@ def model_save_array(array: list,
         for line in array:
             txt_file.write(f"{line}"+ "\n")
 
-def model_save_csv(df: list,
+def model_save_csv(df: pd.DataFrame,
                    p_str: str,
                    n_str: str,
                    datlabel: str,
@@ -2920,3 +3097,18 @@ def model_load_txt(p_str: str,
         lines = [float(line.rstrip('\n')) for line in txt_file]
     lines = np.array(lines)
     return lines
+
+# Speichern der Kubo-Ergebnisse
+def save_kubo_csv(df, csv_suffix):
+    prefix = config.prefix
+    path = config.path_prefix_out_directory()
+    path_csv = os.path.join(path, f"{prefix}_{csv_suffix}.csv")
+    print(f"Speichere Dataframe an folgendem Ort:\n{path_csv}")
+    df.to_csv(path_csv, index=False)
+
+def load_kubo_csv(csv_suffix):
+    prefix = config.prefix
+    path = config.path_prefix_out_directory()
+    path_csv = os.path.join(path, f"{prefix}_{csv_suffix}.csv")
+    df = pd.read_csv(path_csv)
+    return df

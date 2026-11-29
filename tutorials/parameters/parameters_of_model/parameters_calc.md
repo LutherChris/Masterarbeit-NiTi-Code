@@ -238,7 +238,8 @@ Meaning of parameter n for different grid types:
 
 | Parameter | Data type | Description | Example |
 | --- | --- | --- | --- |
-| `kubo_k` | (bool) | Calculating parts of the Kubo-Greenwood-Formula | True |
+| `kubo_k` | (bool) | Calculating parts of the Kubo-Greenwood-Formula for each k-point | True |
+| `kubo_macro` | (bool) | Calculations of macroscopic values see below | True |
 | sigma_weights | (list) or None | Weights of the Kubo-Greenwood-Formula | None | 
 | atol_sigma_weights | (float) | Permitted deviation of the sum of all weights from 1 | 1e-9 |
 | omega | (float) | Frequency in (rad/s) | 10.04e12 |
@@ -248,3 +249,18 @@ Meaning of parameter n for different grid types:
 | epsilon_r | (float) | value of the parameter in the complex reflection coefficient formula | 1 |
 
 - If `sigma_weights=None`, a regular grid is assumed and $w_{\vec{k}}$ is set to $1/N_{\vec{k}}$, where  $N_{\vec{k}}$ is the number of k points.
+- Calculations using `kubo_macro`=True:
+  * Tensor of the macroscopic conductivity
+  * Tensor of the macroscopic interband conductivity
+  * Tensor of the macroscopic intraband conductivity
+  * (1): Trace of the macroscopic conductivity devided by 3
+  * (2): Trace of the macroscopic interband conductivity devided by 3
+  * Trace of the macroscopic intraband conductivity devided by 3
+  * (1.1): refractive index $n$ calculated from (1)
+  * (2.1): refractive index $n$ calculated from (2)
+  * (1.1.1): $\alpha$ calculated (1.1)
+  * (2.1.1): $\alpha$ calculated (2.1)
+  * Percentage of interband $\alpha$ in relation to total $\alpha$ ( 100*(1.1.1) / (2.1.1) )
+  * (1.1.2): reflectivity $R$ calculated from (1.1)
+  * (2.1.2): reflectivity $R$ calculated from (2.1)
+  * Percentage of interband $R$ in relation to total $R$ ( 100*(1.1.2) / (2.1.2) )

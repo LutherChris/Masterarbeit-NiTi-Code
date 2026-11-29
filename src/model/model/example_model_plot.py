@@ -32,7 +32,7 @@ path_phi_sym=1; path_no_rho0=False; path_rho_dense=0; path_rho_sigma=0.006; path
 # lower band
 #modeltype= "model_path_abs_5"; coord_system="path"; symmetry=1; no_000 = True; energy="band0"
 # upper band
-modeltype= "model_path_abs_5"; coord_system="path"; symmetry=1; no_000 = True; energy="band1"
+#modeltype= "model_path_abs_5"; coord_system="path"; symmetry=1; no_000 = True; energy="band1"
 
 # Orders
 p_order = 5

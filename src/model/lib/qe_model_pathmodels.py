@@ -126,6 +126,16 @@ def r_point1_center(t):
     r = np.stack([t, zeros, zeros], axis=-1)
     return r
 
+def dr_point1_center(t):
+    """
+    - erste Ableitung der Raumkurve für Punkt 1 - Center
+    """
+    t = np.atleast_1d(t).astype(float)
+    zeros = np.zeros_like(t).astype(float)
+    ones = np.ones_like(t).astype(float)
+    dr = np.stack([ones, zeros, zeros], axis=-1)
+    return dr
+
 # --------------------------------------------------------------------------------------
 # Punkt 2A
 # --------------------------------------------------------------------------------------
@@ -137,6 +147,15 @@ def r_point2A(t):
     t = np.atleast_1d(t).astype(float)
     r = np.stack([t, t, t], axis=-1)
     return r
+
+def dr_point2A(t):
+    """
+    - erste Ableitung der Raumkurve für Punkt 2A
+    """
+    t = np.atleast_1d(t).astype(float)
+    ones = np.ones_like(t).astype(float)
+    dr = np.stack([ones, ones, ones], axis=-1)
+    return dr
 
 # --------------------------------------------------------------------------------------
 # Punkt 2B
@@ -183,6 +202,16 @@ def r_point3(t):
     zeros = np.zeros_like(t).astype(float)
     r = np.stack([zeros, zeros, t], axis=-1)
     return r
+
+def dr_point3(t):
+    """
+    - erste Ableitung der Raumkurve von Punkt 3
+    """
+    t = np.atleast_1d(t).astype(float)
+    zeros = np.zeros_like(t).astype(float)
+    ones = np.ones_like(t).astype(float)
+    dr = np.stack([zeros, zeros, ones], axis=-1)
+    return dr
 
 # --------------------------------------------------------------------------------------
 

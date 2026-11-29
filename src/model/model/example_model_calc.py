@@ -134,13 +134,14 @@ save_errors = False
 # ---------------------------------------------------------------------------------------
 # parameters for calculating the Kubo-Greenwood-Formular
 # ---------------------------------------------------------------------------------------
-kubo_k = False
 
-sigma_weights = None
+lambdaP = 24
+epsilon_r = 0
+spin_degeneracy = 2
 unit_cell_volume = 176.8135 #(a.u.)^3
-epsilon_r = 1
-
-omega = 3e-12 ; temperature = 293 ; eta = 0
+omega_list = np.linspace(1.88e12, 18.85e12, 9)
+eta_list = np.geomspace(2.42e11, 8.95e12, 6)
+t_list = np.linspace(10, 293, 6)
 
 if __name__ == "__main__":
     run(cfg=__import__(__name__))

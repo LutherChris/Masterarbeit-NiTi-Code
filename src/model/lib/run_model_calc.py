@@ -49,7 +49,7 @@ def run(cfg):
         # -------------------------------------------------------------------------------
         if grid_type == "regular":
             print("- kartesisches Gitters")
-            k_grid, k_grid_center, coords = model.regular_grid(cfg.k0, p, n, decimals=decimals)
+            k_grid, k_grid_center, coords, dV_list = model.regular_grid(cfg.k0, p, n, decimals=decimals)
             t_grid, v_grid = None, None
             if rotation:
                 print(f"- Rotation des Gitters:")
@@ -66,7 +66,7 @@ def run(cfg):
             base_weight = cfg.base_weight if hasattr(cfg, "base_weight") else (print("Achtung: 'base_weight' fehlt - setze Standard: 0.25"), 0.25)[1]
 
             
-            k_grid, k_grid_center, coords = model.cylindrical_grid(cfg.k0, z_axis, p, n, phi_sym, n_phi_min, R_dense, r_sigma, base_weight, decimals=decimals)
+            k_grid, k_grid_center, coords, dV_list = model.cylindrical_grid(cfg.k0, z_axis, p, n, phi_sym, n_phi_min, R_dense, r_sigma, base_weight, decimals=decimals)
             t_grid, v_grid = None, None
             if rotation:
                 raise ValueError(f"Achtung: Rotation funktioniert nicht in diesem Gitter!")
@@ -82,13 +82,13 @@ def run(cfg):
             path_base_weight = cfg.path_base_weight if hasattr(cfg, "path_base_weight") else (print("Achtung: 'path_base_weight' fehlt - setze Standard: 0.25"), 0.25)[1]
             path_no_rho0 = cfg.path_no_rho0 if hasattr(cfg, "path_no_rho0") else (print("Achtung: 'path_no_rho0' fehlt - setze Standard: False"), False)[1]
 
-            k_grid, k_grid_center, coords, t_grid = model.path_grid(modeltype_path, cfg.k0, p, n, a_coeffs, b_coeffs, path_phi_sym, path_n_phi_min, non_equidistant, path_rho_dense, path_rho_sigma, path_base_weight, path_no_rho0, decimals=decimals)
+            k_grid, k_grid_center, coords, t_grid, dV_list = model.path_grid(modeltype_path, cfg.k0, p, n, a_coeffs, b_coeffs, path_phi_sym, path_n_phi_min, non_equidistant, path_rho_dense, path_rho_sigma, path_base_weight, path_no_rho0, decimals=decimals)
             v_grid = None
             if rotation:
                 raise ValueError(f"Achtung: Rotation funktioniert nicht in diesem Gitter!")
         elif grid_type == "path_grid_semi_regular":
             print("- Gitter entlang des Pfades aus verschobenen Pfaden")
-            k_grid, k_grid_center, coords, t_grid, v_grid = model.path_grid_semi_regular(modeltype_path, cfg.k0, p, n, a_coeffs, b_coeffs, decimals=decimals)
+            k_grid, k_grid_center, coords, t_grid, v_grid, dV_list = model.path_grid_semi_regular(modeltype_path, cfg.k0, p, n, a_coeffs, b_coeffs, decimals=decimals)
             if rotation:
                 raise ValueError(f"Achtung: Rotation funktioniert nicht in diesem Gitter!")
         elif grid_type == "path_grid_2B":
@@ -101,7 +101,7 @@ def run(cfg):
             path_rho_sigmaB = cfg.path_rho_sigmaB if hasattr(cfg, "path_rho_sigmaB") else (print("Achtung: 'path_rho_sigmaB' fehlt - setze Standard: None"), None)[1]
             path_no_rho0 = cfg.path_no_rho0 if hasattr(cfg, "path_no_rho0") else (print("Achtung: 'path_no_rho0' fehlt - setze Standard: False"), False)[1]
 
-            k_grid, k_grid_center, coords, t_grid = model.path_grid_2B(cfg.k0, p, n, a_coeffs, path_phi_sym, path_phi_sigma, path_rho_sigma, path_rho_sigmaB, path_no_rho0, decimals=decimals)
+            k_grid, k_grid_center, coords, t_grid, dV_list = model.path_grid_2B(cfg.k0, p, n, a_coeffs, path_phi_sym, path_phi_sigma, path_rho_sigma, path_rho_sigmaB, path_no_rho0, decimals=decimals)
             v_grid = None
             if rotation:
                 raise ValueError(f"Achtung: Rotation funktioniert nicht in diesem Gitter!")
@@ -120,9 +120,9 @@ def run(cfg):
             model.plot_grid(k_grid_center, cfg.k0, cfg.u, cfg.R, cfg.a, cfg.r, cfg.v, cfg.phi_steps, "k-Gitter im Koordinatenursprung")
         print(f"Gitter erfolgreich definiert")
         print()
-        return k_grid, k_grid_center, coords, t_grid, v_grid
+        return k_grid, k_grid_center, coords, t_grid, v_grid, dV_list
 
-    def make_analysis_energy(p, p_str, n_str, k_grid_center, t_grid, v_grid, coord_system, grid_type, coord_basis, pca, find_intersection):
+    def make_analysis_energy(p, p_str, n_str, k_grid_center, t_grid, v_grid, dV_list, coord_system, grid_type, coord_basis, pca, find_intersection):
         """
         - Lade Daten aus der Ausgabe-Dateie der QE-Berechnung 
             df:     xml-file für die Energieberechnung
@@ -137,7 +137,7 @@ def run(cfg):
         # Lade Daten aus der Ausgabe-Dateie der QE-Berechnung + Speicherung
         # -------------------------------------------------------------------------------
         print("- Lade Daten aus xml-File und speichere als Dataframe (Energie)")
-        df_original, df = model.model_xml_to_df(cfg.k0, p_str, n_str, k_grid_center, cfg.datlabel, cfg.bandnumbers, t_grid, v_grid)
+        df_original, df = model.model_xml_to_df(cfg.k0, p_str, n_str, k_grid_center, cfg.datlabel, cfg.bandnumbers, t_grid, v_grid, dV_list)
         # Speichern
         model.model_save_csv(df_original, p_str, n_str, cfg.datlabel, "df_original", modeltype)
 
@@ -249,50 +249,46 @@ def run(cfg):
 
         return df
 
-    def make_kubo(df, kubo_k):
-        # -------------------------------------------------------------------------------
-        # Laden der Originalenergien in Ry
-        # -------------------------------------------------------------------------------
+    def make_kubo(df, kubo_params):
+        # Standard-Parameter
+        spin_degeneracy = cfg.spin_degeneracy if hasattr(cfg, "spin_degeneracy") else (print("Achtung: 'spin_degeneracy' fehlt - setze Standard: 2"), 2)[1]
+
+        # Energie-Daten hin Hartree
         df_original = model.model_load_df(p_str, n_str, cfg.datlabel, "df_original", modeltype)
-        if kubo_k:
 
-            # Standartparameter
-            atol_sigma_weights = cfg.atol_sigma_weights if hasattr(cfg, "atol_sigma_weights") else (print("Achtung: 'atol_sigma_weights' fehlt - setze: 1e-9"), 1e-9)[1]
-            
+        # Entfernung der \rho=0 Werte!
+        if cfg.coord_system=="path":
+            print(f"-- Entfernung von rho=0 aus den Daten ")
+            df = model.model_cut_000(df, "path")
+            df_original = model.model_cut_000(df_original, "path")
+
+        # Gewichte
+        df = model.sigma_weights(df, lambdaP=cfg.lambdaP, unit_cell_volume=cfg.unit_cell_volume)
+
+        rows = []
+        axis = ["px", "py", "pz"]
+        # verschachtelte Schleifen über alle Parameter
+        for omega, eta, temperature in product(*kubo_params):
+
             # Berechnung der Inter und Intrabandbeiträge zur Leitfähigkeit pro k-Punkt
-            df = model.sigma_k_inter(cfg.omega, cfg.temperature, cfg.eta, df, df_original, cfg.bandnumbers, cfg.unit_cell_volume)   
-            df = model.sigma_k_intra(cfg.omega, cfg.temperature, cfg.eta, df, df_original, cfg.bandnumbers, cfg.unit_cell_volume)
+            df_k = model.sigma_k_inter(omega, temperature, eta, df, df_original, cfg.bandnumbers, cfg.unit_cell_volume, spin_degeneracy)   
+            df_k = model.sigma_k_intra(omega, temperature, eta, df_k, df_original, cfg.bandnumbers, cfg.unit_cell_volume, spin_degeneracy)
 
-            # Makroskopische Leitfähigkeit
-            sigma_trace, sigma_inter_trace = model.sigma(df, cfg.sigma_weights, atol_weights=atol_sigma_weights)
-
-            # Komplexer Brechungsindex
-            print(f"\n=======================================")
-            print(f" Inter + Intra | komplexer Brechungsindex aus Tr Sigma")
-            n_complex = model.n_complex(sigma_trace, cfg.omega, cfg.epsilon_r)
-            print(f" Inter | komplexee Brechungsindex aus Tr Sigma")
-            n_inter_complex = model.n_complex(sigma_inter_trace, cfg.omega, cfg.epsilon_r)
-
-            # Absorptionskoeffizient
-            print(f"\n=======================================")
-            print(f" Inter + Intra | Reflexionskoeffizient aus Tr Sigma")
-            alpha = model.alpha(sigma_trace, n_complex)
-            print(f" Inter | Reflexionskoeffizient aus Tr Sigma")
-            alpha_inter = model.alpha(sigma_inter_trace, n_inter_complex)
-
-            print(f"\n=======================================")
-            delta_alpha = 100 * (alpha_inter) / alpha 
-
-            print("Prozentualer Anteil der reinen Interband-Absorption an der Gesamtabsorption:")
-            print(f"100 * (alpha_inter) / alpha ")
-            print(delta_alpha)
-            print()
-
-        # -------------------------------------------------------------------------------
-        # Speichern
-        # -------------------------------------------------------------------------------
-        model.model_save_csv(df, p_str, n_str, cfg.datlabel, "df", modeltype)
-        return df
+            ## Leitfähigkeit pro Gitter
+            sigma, sigma_inter, sigma_intra = model.sigma(df_k)
+            
+            ## Speichern der Leifähigkeit in abhängigkeit der äußeren Parameter in einem DataFrame
+            row = {"omega": omega, "eta": eta, "T": temperature}
+            tensors = {"sigma": sigma, "sigma_inter": sigma_inter, "sigma_intra": sigma_intra}
+            for name, tensor in tensors.items():
+                for i, a1 in enumerate(axis):
+                    for j, a2 in enumerate(axis):
+                        val = tensor[i, j]
+                        row[f"{name}_{a1}{a2}_real"] = np.real(val)
+                        row[f"{name}_{a1}{a2}_imag"] = np.imag(val)
+            rows.append(row)
+        df_sigma = pd.DataFrame(rows)
+        return df_sigma
 
     def make_model(p_str, n_str, df, orders, a0_correction):
         """       
@@ -354,7 +350,7 @@ def run(cfg):
     # -----------------------------------------------------------------------------------
     # Berechnung des Gitters
     # -----------------------------------------------------------------------------------
-    k_grid, k_grid_center, coords, t_grid, v_grid = make_grid(p, n, cfg.grid_type, rotation, cfg.plot_grid)
+    k_grid, k_grid_center, coords, t_grid, v_grid, dV_list = make_grid(p, n, cfg.grid_type, rotation, cfg.plot_grid)
 
     #print(np.shape(k_grid_center))
     #print(len(k_grid_center[:, 0]))
@@ -378,7 +374,7 @@ def run(cfg):
     # Analyse und Anpassung
     # -----------------------------------------------------------------------------------
     if cfg.analysis:
-        df = make_analysis_energy(p, p_str, n_str, k_grid_center, t_grid, v_grid, cfg.coord_system, cfg.grid_type, coord_basis, cfg.pca, cfg.find_intersection)
+        df = make_analysis_energy(p, p_str, n_str, k_grid_center, t_grid, v_grid, dV_list, cfg.coord_system, cfg.grid_type, coord_basis, cfg.pca, cfg.find_intersection)
         df_mme = make_analysis_mme(p_str, n_str)
         df = make_merge_and_cut(df, df_mme, cfg.coord_system, cfg.cut_df_for_fit, cfg.no_000, cfg.mme_statistics)
 
@@ -473,10 +469,10 @@ def run(cfg):
     # Berechnungen zur Kubo-Greenwood-Formel
     # -----------------------------------------------------------------------------------
     if cfg.calc_kubo:
-        print("Berechnungen zur Kubo-Greenwood-Formel")
-
-        # -------------------------------------------------------------------------------
-        # Leitfähigkeit pro k-Punkt
-        # -------------------------------------------------------------------------------  
-        df = make_kubo(df, cfg.kubo_k)
-
+        print(f"Berechnungen zur Kubo-Greenwood-Formel für: V_cell={cfg.unit_cell_volume}, epsilon_r={cfg.epsilon_r}, lambdaP={cfg.lambdaP}")
+        
+        print(f"-- Berechnung der Leitfähigkeit")
+        kubo_params = [cfg.omega_list, cfg.eta_list, cfg.t_list]
+        df_sigma = make_kubo(df, kubo_params)
+        # Dataframe als csv-Datei speichern
+        model.model_save_csv(df_sigma, p_str, n_str, cfg.datlabel, "df_sigma", modeltype)

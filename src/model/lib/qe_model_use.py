@@ -83,7 +83,7 @@ def path_grid(modeltype_path: str,
     t_lin, rho_lin, phi_lin = axis[0], axis[1], axis[2]
 
     # Pfad und Frenetsches Dreibei
-    r, _, B, N, _ = model.load_path(modeltype_path, axis[0], a_coeffs, b_coeffs)
+    r, T, B, N, kappa, v = model.load_path(modeltype_path, axis[0], a_coeffs, b_coeffs)
 
     t_idx = np.arange(len(t_lin))
     I, RHO, PHI = np.meshgrid(t_idx, rho_lin, phi_lin, indexing='ij')
@@ -130,7 +130,7 @@ def path_grid_2B(axis: list,
     t_lin, rho_lin, phi_lin = axis[0], axis[1], axis[2]
     
     # Pfade laden
-    rA, T, B, N, kappa = model.load_path("path_point2A", t_lin)                  # shape: (n_t, 3)
+    rA, T, B, N, kappa, v = model.load_path("path_point2A", t_lin)                  # shape: (n_t, 3)
     rB1, rhoB, _ = model.load_path_point2B("path_point2B", t_lin, a_coeffs, 0)           # shape: (n_t, 3)
     rB2, _ , _ = model.load_path_point2B("path_point2B", t_lin, a_coeffs, (2/3)*np.pi)   # shape: (n_t, 3)
     rB3, _, _ = model.load_path_point2B("path_point2B", t_lin, a_coeffs, (4/3)*np.pi)    # shape: (n_t, 3)

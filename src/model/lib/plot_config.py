@@ -3,13 +3,13 @@ from matplotlib.transforms import Bbox
 """ Konfigurationsdatei für globale Plot-Settings"""
 
 # Plot im Fenster Anzeigen?
-SHOW = False
+SHOW = True
 # Plots speichern?
-SAVE = True
+SAVE = False
 # Name der Datei zum Speichern der Abbildung
 DATEIENNAME = "figure1"
 # Titel in manchen Plots aktivieren?
-TITEL = False
+TITEL = True
 
 # Größe der Figur plt.figure(figsize=(FIGWIDTH,FIGWIDTH*HFACTOR))
 TEXTWIDTH_CM = 15.5

@@ -336,26 +336,59 @@ $$
 | $k_B$ = Boltzmann constant | $k_{B}=\frac{1.380649 \cdot 10^{-23} \frac{J}{K}}{4.35974472206 \cdot 10^{-18} \frac{J}{\text{Hartree}}}$<br>$\approx 3.166811563562458 \cdot 10^{-6} \frac{\text{Hartree}}{K}$ |
 | $w_{\vec{k}}$ = Weights of the k-summation | $[w_{\vec{k}}]=1$ |
 
-In addition, the reflection coefficient $\alpha$ is calculated using:
+In addition, the reflection coefficient $\alpha$ and the reflectivity $R$ is calculated using:
 
 $$n = Re\left[ \sqrt{\epsilon_{r} + \frac{i \sigma}{\omega\epsilon_{0}}}~ \right]$$
 
 $$\alpha = \frac{2\omega \xi}{c}= \frac{Re[\sigma]}{cn\epsilon_{0}}$$
 
+$$ R = \left| \frac{1-\tilde{n}}{1+\tilde{n}} \right|^{2}=\left| \frac{1-\sqrt{\epsilon(\omega)}}
+{1+\sqrt{\epsilon(\omega)}} \right|^{2}$$
 
 ```
 kubo_k = False
+kubo_macro = False
 sigma_weights = None
 unit_cell_volume = 176.8135 #(a.u.)^3
 epsilon_r = 1
 omega = 3e-12 ; temperature = 293 ; eta = 0
 ```
-* The parameter `kubo_k` activates the calculation and adds the results to the Pandas DataFrame.
+* The parameter `kubo_k` activates the calculation on each k-point and adds the results to the Pandas DataFrame.
+
+The new columns are labeled as follows:
+
+| column example | description |
+| ---- | ---- |
+| sigma_inter_pxpx | komplex value of interband conductivity $\sigma_{x,x}^{\text{inter}, SI}(\vec{k})$ |
+| sigma_inter_pxpx_abs | absolute value of interband conductivity |
+| sigma_inter_pxpx_real | real part of interband conductivity |
+| sigma_inter_pxpx_imag | imaginary part of interband conductivity |
+| sigma_intra_pxpx | komplex value of intraband conductivity $\sigma_{x,x}^{\text{intra}, SI}(\vec{k})$ |
+| sigma_intra_pxpx_abs | absolute value of intraband conductivity |
+| sigma_intra_pxpx_real | real part of intraband conductivity |
+| sigma_intra_pxpx_imag | imaginary part of intraband conductivity |
+
+* The parameter `kubo_macro` activates the calculation of macroscopic values, see below. 
 * The parameter `sigma_weights` describes the weighting at each k-point using a list.
   If `sigma_weights=None`, a regular grid is assumed and $w_{\vec{k}}$ is set to $1/N_{\vec{k}}$, where  $N_{\vec{k}}$ is the number of k points.
-* The parameters `unit_cell_volume`, `epsilon_r`, `omega`, `temperature` and `eta` descibes the variables of the formula. 
+* The parameters `unit_cell_volume`, `epsilon_r`, `omega`, `temperature` and `eta` descibes the variables in the formulas above. 
   The cell volume can be obtained from the QE SCF output file.
 
+During the calculation the terminal displays the following macroscopic values:
+* Tensor of the macroscopic conductivity
+* Tensor of the macroscopic interband conductivity
+* Tensor of the macroscopic intraband conductivity
+* (1): Trace of the macroscopic conductivity devided by 3
+* (2): Trace of the macroscopic interband conductivity devided by 3
+* Trace of the macroscopic intraband conductivity devided by 3
+* (1.1): refractive index $n$ calculated from (1)
+* (2.1): refractive index $n$ calculated from (2)
+* (1.1.1): $\alpha$ calculated (1.1)
+* (2.1.1): $\alpha$ calculated (2.1)
+* Percentage of interband $\alpha$ in relation to total $\alpha$ ( 100*(1.1.1) / (2.1.1) )
+* (1.1.2): reflectivity $R$ calculated from (1.1)
+* (2.1.2): reflectivity $R$ calculated from (2.1)
+* Percentage of interband $R$ in relation to total $R$ ( 100*(1.1.2) / (2.1.2) )
 
 ## Code execution
 
@@ -429,33 +462,7 @@ The files contain the following:
 ## Calculating parts of the Kubo-Greenwood-Formula (calc_kubo=True)
 
 * The Kubo-Greenwood formula is evaluated at the k-points using `calc_kubo=True`.
-* The results are added to the CSV file `<prefix>_df.csv` as new columns.
-
-The new columns are labeled as follows:
-
-| column example | description |
-| ---- | ---- |
-| sigma_inter_pxpx | komplex value of interband conductivity $\sigma_{x,x}^{\text{inter}, SI}(\vec{k})$ |
-| sigma_inter_pxpx_abs | absolute value of interband conductivity |
-| sigma_inter_pxpx_real | real part of interband conductivity |
-| sigma_inter_pxpx_imag | imaginary part of interband conductivity |
-| sigma_intra_pxpx | komplex value of intraband conductivity $\sigma_{x,x}^{\text{intra}, SI}(\vec{k})$ |
-| sigma_intra_pxpx_abs | absolute value of intraband conductivity |
-| sigma_intra_pxpx_real | real part of intraband conductivity |
-| sigma_intra_pxpx_imag | imaginary part of intraband conductivity |
-
-The terminal displays the following macroscopic values:
-* Tensor of the macroscopic conductivity
-* Tensor of the macroscopic interband conductivity
-* Tensor of the macroscopic intraband conductivity
-* (1): Trace of the macroscopic conductivity devided by 3
-* (2): Trace of the macroscopic interband conductivity devided by 3
-* Trace of the macroscopic intraband conductivity devided by 3
-* (1.1): refractive index $n$ calculated from (1)
-* (2.1): refractive index $n$ calculated from (2)
-* (1.1.1): $\alpha$ calculated (1.1)
-* (2.1.1): $\alpha$ calculated (2.1)
-* Percentage of interband $\alpha$ in relation to total $\alpha$ ( 100*(1.1.1) / (2.1.1) )
+  The results are added to the CSV file `<prefix>_df.csv` as new columns.
 
 # General information about configuration files with "plot"
 

@@ -57,6 +57,13 @@ def path_nscf_out():
 # Ordner:
 # prefix_out und prefix_tmp
 # ------------------------------------------------------------------
+def path_prefix_out_directory():
+    # main_directory/prefix_out
+    path_prefix_out_directory_ = os.path.join(main_directory, f"{prefix}_out")
+    if not os.path.exists(path_prefix_out_directory_):
+            os.makedirs(path_prefix_out_directory_)
+    return path_prefix_out_directory_   
+
 def path_tmp_directory(datlabel, p, n):
     # main_directory/prefix_tmp/suffix
     suffix_ = suffix(datlabel, p, n)

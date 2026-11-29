@@ -1,5 +1,7 @@
 import numpy as np
 import pandas as pd
+import matplotlib
+matplotlib.use("TkAgg")
 import matplotlib.pyplot as plt
 from matplotlib.widgets import Slider
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
@@ -57,7 +59,7 @@ def load_model_tNB(modeltype, modeltype_path, orders, t, vN, vB, symmetry=None, 
         if len(b_coeffs) != 4:
             raise ValueError(f"Das Modell funktioniert nur mit einem Polynom-Modell 4. Ordnung ohne konstanten Term! len(b_coeffs)={len(b_coeffs)}")
 
-        r, T, B, N, kappa = load_path(modeltype_path, t, a_coeffs, b_coeffs)
+        r, T, B, N, kappa, v = load_path(modeltype_path, t, a_coeffs, b_coeffs)
         x = r[:,0] + vN*N[:,0] + vB*B[:,0]
         y = r[:,1] + vN*N[:,1] + vB*B[:,1]
         z = r[:,2] + vN*N[:,2] + vB*B[:,2]
@@ -697,21 +699,26 @@ def model_4Dplots(p: list,
     ax.axis("equal")
 
     # Colorbar allgemein
-    cbar_ax = fig.add_axes([0.8, 0.15, 0.03, 0.6])
+    #cbar_ax = fig.add_axes([0.8, 0.15, 0.03, 0.6]) # Punkt1, Punkt2
+    cbar_ax = fig.add_axes([0.86, 0.15, 0.03, 0.6]) # Punkt3
+
     cbar = fig.colorbar(im, cax=cbar_ax)
     cbar.formatter.set_scientific(True)
     cbar.formatter.set_powerlimits((0, 0))
     cbar.set_label(f"{axes[3]}", labelpad=2)
     cbar_ax.tick_params(axis='y', pad=2)
-    #ax.view_init(elev=20, azim=-30)
-    ax.view_init(elev=22, azim=-5)
+
+    
+    #ax.view_init(elev=22, azim=-5) # Punkt1, Punkt2
+    ax.view_init(elev=50, azim=-30) # Punkt3
+    
 
     if TITEL:
         plt.title(f"{title}")   
     if SAVE:
         plt.savefig(f"{DATEIENNAME}.jpg", bbox_inches=BBOX)
-        plt.savefig(f"{DATEIENNAME}.png", bbox_inches=BBOX)
-        plt.savefig(f"{DATEIENNAME}.pdf", bbox_inches=BBOX)
+        #plt.savefig(f"{DATEIENNAME}.png", bbox_inches=BBOX)
+        #plt.savefig(f"{DATEIENNAME}.pdf", bbox_inches=BBOX)
     if SHOW:
         
         plt.show()
@@ -889,6 +896,134 @@ def model_errors_3D(axis1: str,
 
     if TITEL:
         plt.title(f"Fehler - {energy}\nModell: {modeltype}, thz_range={thz_range}\nglobales Minimum={globalminimums}")
+    if SAVE:
+        plt.savefig(f"{DATEIENNAME}.jpg", bbox_inches=BBOX)
+        plt.savefig(f"{DATEIENNAME}.png", bbox_inches=BBOX)
+        plt.savefig(f"{DATEIENNAME}.pdf", bbox_inches=BBOX)
+    if SHOW:
+        plt.show()
+
+
+# --------------------------------------------------------------------------------------
+# Plots für die Kubo-Größen
+# --------------------------------------------------------------------------------------
+
+def model_kubo_2D(axis1: str,
+                  df: pd.DataFrame,
+                  z_axis: str,
+                  fixed_axis: str,
+                  fixed_value: float,
+                  line_axis: str = None,
+                  max_y: float = None):
+    """
+    - Plottet y_axis in Abhängigkeit von axis1 bei festem fixed_axis == fixed_value.
+    - Optional werden für alle Werte von line_axis separate Kurven gezeichnet.
+
+    Args:
+        axis1:          Spaltenname für die X-Achse (z. B. 'omega')
+        df:             DataFrame mit Spalten ['omega', 'eta', 'T', y_axis]
+        y_axis:         Spaltenname für die Y-Achse (z. B. 'sigma_xx')
+        fixed_axis:     Spaltenname der festzuhaltenden Größe (z. B. 'eta')
+        fixed_value:    Fester Wert für fixed_axis (z. B. 242000000000.0)
+        line_axis:      Optionaler Spaltenname für Kurvenschar (z. B. 'T'). 
+                        Falls None, wird ein einzelner Wert erwartet oder alle Punkte geplottet.
+        max_y:          Optionaler Maximalwert-Filter für y_axis
+    """
+    # 1. Nach dem festen Wert filtern
+    df_sub = df.loc[np.isclose(df[fixed_axis], fixed_value, rtol=1e-5)].copy()
+
+    if max_y is not None:
+        df_sub = df_sub.loc[df_sub[z_axis] < max_y]
+
+    if df_sub.empty:
+        avail = df[fixed_axis].unique()
+        raise ValueError(f"Keine Daten für {fixed_axis} = {fixed_value}. Verfügbare Werte: {avail}")
+
+    # 2. Abbildung erstellen
+    fig = plt.figure(figsize=(FIGWIDTH, FIGWIDTH * HFACTOR))
+
+    # 3. Abbildung plotten (entweder als Kurvenschar nach line_axis oder als einzelne Kurve)
+    if line_axis is not None:
+        for val in np.sort(df_sub[line_axis].unique()):
+            df_line = df_sub.loc[np.isclose(df_sub[line_axis], val, rtol=1e-5)].sort_values(by=axis1)
+            plt.plot(df_line[axis1], df_line[z_axis], ".-", label=f"{line_axis} = {val:g}")
+    else:
+        df_sub = df_sub.sort_values(by=axis1)
+        plt.plot(df_sub[axis1], df_sub[z_axis], ".-", color="red", label=f"{fixed_axis} = {fixed_value:g}")
+
+    # 4. Achsenbeschriftung
+    plt.xlabel(f"{axis1}")
+    plt.ylabel(f"{z_axis}")
+
+    # 5. Extremwerte ausgeben (analog zu deinem globalminimums)
+    globalmax = float(np.max(df_sub[z_axis]))
+    globalmin = float(np.min(df_sub[z_axis]))
+    print(f"Globales Maximum ({z_axis}): {globalmax:e}")
+    print(f"Globales Minimum ({z_axis}): {globalmin:e}")
+
+    # 6. Legende & Formatierung
+    plt.legend()
+    plt.ticklabel_format(axis='both', style='sci', scilimits=(0, 0))
+
+    if TITEL:
+        plt.title(f"{z_axis} über {axis1}\n({fixed_axis} = {fixed_value:g})")
+    if SAVE:
+        fname = f"{DATEIENNAME}_2D_{axis1}_{fixed_axis}_{fixed_value:g}"
+        plt.savefig(f"{fname}.jpg", bbox_inches=BBOX)
+        plt.savefig(f"{fname}.png", bbox_inches=BBOX)
+        plt.savefig(f"{fname}.pdf", bbox_inches=BBOX)
+    if SHOW:
+        plt.show()
+
+    plt.close(fig)
+
+
+def model_kubo_3D(axis1: str,
+                  axis2: str,
+                  df: list,
+                  z_axis: str,
+                  fixed_axis: str,
+                  fixed_value: float,
+                  max_z: float=None):
+    """
+    - Plottet z_axis in Abhängigkeit von axis1 und axis2 bei festem fixed_axis == fixed_value.
+    
+    Args:
+        df:             DataFrame mit Spalten ['omega', 'eta', 'T', z_col]
+        axis1:          Spaltenname für die X-Achse (z. B. 'omega')
+        axis2:          Spaltenname für die Y-Achse (z. B. 'eta')
+        z_axis:         Spaltenname für die Z-Achse (z. B. 'sigma_xx')
+        fixed_axis:     Spaltenname der festzuhaltenden Größe (z. B. 'T')
+        fixed_value:    Fester Wert für fixed_axis (z. B. 10.0)
+        max_z:          Optionaler Maximalwert-Filter für z_col
+    """
+    # Nach dem festen Wert der 3. Achse filtern
+    df_sub = df.loc[np.isclose(df[fixed_axis], fixed_value, rtol=1e-5)].copy()
+
+    if max_z is not None:
+        df_sub = df_sub.loc[df_sub[z_axis] < max_z]
+
+    if df_sub.empty:
+        avail = df[fixed_axis].unique()
+        raise ValueError(f"Keine Daten für {fixed_axis} = {fixed_value}. Verfügbare Werte: {avail}")
+
+    # Sauberes 2D-Gitter erzeugen
+    grid = df_sub.pivot(index=axis2, columns=axis1, values=z_axis)
+    X, Y = np.meshgrid(grid.columns.values, grid.index.values)
+    Z = grid.values
+
+    # 3D-Plot erstellen
+    fig = plt.figure(figsize=(FIGWIDTH, FIGWIDTH * HFACTOR))
+    ax = fig.add_subplot(projection='3d')
+    ax.plot_wireframe(X, Y, Z, color='C0')
+
+    # Achsenbeschriftung
+    ax.set_xlabel(axis1)
+    ax.set_ylabel(axis2)
+    ax.set_zlabel(z_axis)
+
+    if TITEL:
+        plt.title(f"{z_axis} für {axis1} x {axis2}")
     if SAVE:
         plt.savefig(f"{DATEIENNAME}.jpg", bbox_inches=BBOX)
         plt.savefig(f"{DATEIENNAME}.png", bbox_inches=BBOX)
