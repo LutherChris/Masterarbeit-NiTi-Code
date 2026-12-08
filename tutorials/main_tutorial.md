@@ -1,24 +1,28 @@
 
 # Project structure and first configuration
 
-* The Python code in the src folder is divided into the 5 main modules.
+* The Python code in the `src` folder is divided into the 5 main modules.
   The folder structure is shown below.
-  The Python code in the `src` folder is divided into the 5 main modules.
-  The module-folders contain files in which the variables required for the calculations are defined.
+  The module-folders in `src` contain files in which the variables required for the calculations are defined.
   The module named `model` is an exception, as the configuration files are located in subfolders.
   In the modules `model` and `thz`, there is a standard pattern for naming these configuration files:
 
-| Configuration file with ...   | Usage         |
-| ----------------------------- | --------------|
-| `calc` in name                | calculation   |
-| `plot` in name                | plotting      |
+| Configuration file with ... | Usage |
+| --- | --- |
+| `calc` in name | calculation |
+| `plot` in name | plotting |
+| `kubo` in name | calculation of macroscopic properties |
+
 
 > Example 1\
 > The file `example_conv.py` in the module-folder `conv` defines all variables for the SCF calculation and plotting.
 
 > Example 2\
-> The file `example_model_calc.py` in the sub folder `model` defines all variables for the calculation of band structures and modeling.\
-> The file `example_model_plot.py` in the sub folder `model` defines all variables for plotting the results.
+> The file `example_model_calc.py` in the folder `model\model` defines all variables for the calculation of band structures, momentum matrix elements and modeling.\
+> The file `example_model_plot.py` in the folder `model\model` defines all variables for plotting the results.
+
+> Example 3\
+> The file `example_path_00_calc.py` in the folder `model\path`defines all variables for the initial grid for the calculation of nodel lines.
 
 * The `lib` subfolder of each module contains files in which functions and code sections are defined.
   Alongside these files, there is always a `config.py` file. 
@@ -32,14 +36,14 @@
   The following variables need to be defined manually:
 
 | Variable | Meaning |
-| --- | ---
-| <main_directory> | main folder path for the calculations and results |
-| <prefix> | subdirectory path for the Quantum Espresso input-files |
-| <num_cores> | number of cores for parallel calculations (mpirun -np {num_cores}) |
-| <num_pool> | number of linked processor cores (-npool {num_pool}) |
+| --- | --- |
+| `<main_directory>` | main folder path for all data |
+| `<prefix>` | subdirectory path for the Quantum Espresso input-files |
+| `<num_cores>` | number of cores for parallel calculations (mpirun -np {num_cores}) |
+| `<num_pool>` | number of linked processor cores (-npool {num_pool}) |
 
 * A folder `pseudo` containing the pseudopotentials should be located in the `main_directory` folder.
-* The Quantum Espresso (QE) input-files are located inside the prefix-folder.
+* The Quantum Espresso (QE) input-files are located inside the `<prefix>`-folder.
   Within these input-files, the QE parameters are defined as the folder-names:
 
 ```
@@ -53,10 +57,13 @@ outdir = '../tmp_<prefix>'
 > The main calculation directory is located at: `"/home/chris/nitiB2_uspp"`.
 > The pseudo folder, containing the pseudopotentials is also located there.
 > The `conv` module for the SCF calculation is used.
-> Therefore, the subdirectory is named `nitiB2_conv`.\
+> Therefore, the subdirectory is named `nitiB2_conv`.
+> On my computer I want to use 6 cores for parallel calculations, with 3 linked cores.\
 > Consequently, the following variables in the Python code are defined as:
 >   - main_directory = "/home/chris/nitiB2_uspp"
 >   - prefix = "nitiB2_conv"
+>   - num_cores = 6
+>   - num_pool = 3
 >
 > Inside the QE-input-files, the QE-parameteres are defined as follows:
 >   - prefix = 'nitiB2_conv'
@@ -85,7 +92,7 @@ Masterarbeit-NiTi-Code/                   <main_cirectory>/
     |   |   ├── qe_conv.py                      ├── <prefix>_out/
     |   |   └── run_conv.py                     |   ├── <suffix>/
     |   ├── example_conv.py                     |   |   ├── <nscf>/
-    |   └── ...                                 |   |   |   <main_cirectory>/└── <prefix>.xml
+    |   └── ...                                 |   |   |   └── <prefix>.xml
     ├── model/                                  |   |   ├── <scf>/
     |   ├── lib/                                |   |   |   └── <prefix>.xml
     |   |   ├── config.py                       |   |   ├── <modeltype>/

@@ -6,12 +6,28 @@ import lib.qe_model_plot as plot
 
 def run(cfg):
 
-    if cfg.calc_kubo_macro:
-        p_list = cfg.p_list
-        n_list = cfg.n_list
-        datlabel_list = cfg.datlabel_list
+    def get_cfg(parameter, default=None, required=False):
+        if hasattr(cfg, parameter):
+            return getattr(cfg, parameter)
+        if required:
+            raise ValueError(f"Pflicht-Parameter '{parameter}' fehlt in der Konfiguration!")
+        print(f"Optionaler Parameter '{parameter}' fehlt: Setze Standard: {default}")
+        return default
+
+    # Hauptparameter
+    calc_kubo_macro = get_cfg("calc_kubo_macro", False)
+    plot_kubo_macro = get_cfg("plot_kubo_macro", False)
+
+    if calc_kubo_macro:
+
+        p_list = get_cfg("p_list", required=True)
+        n_list = get_cfg("n_list", required=True)
+        datlabel_list = get_cfg("datlabel_list", required=True)
+        epsilon_r = get_cfg("epsilon_r", required=True)
+        drude_weight = get_cfg("drude_weight", None)
+
         N_points = len(p_list)
-        modeltype_list = cfg.modeltype_list if hasattr(cfg, "modeltype_list") else (print("Achtung: 'modeltype_list' fehlt - setze Standard mit 'out-Dateien'"), ["out-Dateien"]*N_points)[1]
+        modeltype_list = get_cfg("modeltype_list", ["out-data"] * N_points)
 
         # Laden der Sigma-DataFrames
         df_sigma_list = []
@@ -45,70 +61,125 @@ def run(cfg):
         df_sigma_ges[sigma_cols] = sum(df[sigma_cols] for df in df_sigma_list)
 
         # In (N, 3, 3)-Tensoren umwandeln
-        sigmas, sigma_inters, sigma_intras = model.df_to_sigma_tensors(df_sigma_ges)
+        sigma_inters, sigma_intras = model.df_to_sigma_tensors(df_sigma_ges)
         omegas = df_sigma_ges["omega"].to_numpy()
         etas = df_sigma_ges["eta"].to_numpy()
         temps = df_sigma_ges["T"].to_numpy()
 
         print("=======================================")
         print(f"Am Beispiel von: eta={etas[0]}, omega={omegas[0]}, T={temps[0]}")
-        print("----> Sigma Gesamt | Inter + Intra")
-        print(f"      Realteil:\n{sigmas[0].real}")
-        print(f"      Imaginärteil:\n{sigmas[0].imag}")
+        print("----> Sigma | Intra")
+        print(f"      Realteil:\n{sigma_intras[0].real}")
+        print(f"      Imaginärteil:\n{sigma_intras[0].imag}")
+        print("----> Sigma | Inter")
+        print(f"      Realteil:\n{sigma_inters[0].real}")
+        print(f"      Imaginärteil:\n{sigma_inters[0].imag}")
 
         print("")
         print("Berechnung makroskopischer Größen")
         print("Annahme: keine Transmission")
 
-        results = []
+        results_grid = []
+        results_drude = []
+
         for i in range(N_params):
-            sigma = sigmas[i]
             sigma_inter = sigma_inters[i]
             sigma_intra = sigma_intras[i]
             omega = omegas[i]
             eta = etas[i]
             temperature = temps[i] 
+
+            sigma_inter_trace, sigma_intra_trace, sigma_trace_grid, sigma_trace_drude = model.sigma_trace(sigma_inter, sigma_intra, drude_weight, eta, omega)
+
+            # ----------------------------------------------------------------------------
+            # Berücksichtigung des reinen Gitters
+            # ----------------------------------------------------------------------------
+
+            # Prozentualer Anteil der Interband-Beiträge im Gitter
+            sigma_perc_grid = 100 * np.real(sigma_inter_trace) / np.real(sigma_trace_grid)
             
-            sigma_trace = np.trace(sigma) / 3
-            sigma_inter_trace = np.trace(sigma_inter) / 3
-            sigma_intra_trace = np.trace(sigma_intra) / 3
-            sigma_percentage_of_inter = 100 * np.real(sigma_inter_trace) / np.real(sigma_trace)
-            sigma_percentage_of_intra = 100 * np.real(sigma_intra_trace) / np.real(sigma_trace)
+            n_complex_grid = model.n_complex(sigma_trace_grid, omega, epsilon_r)
+            alpha_grid, delta_alpha_grid = model.alpha(sigma_trace_grid, n_complex_grid)
+            reflection_R_grid, absorption_A_grid = model.reflection_R(n_complex_grid)
 
-            n_complex = model.n_complex(sigma_trace, omega, cfg.epsilon_r)
-            alpha, delta_alpha = model.alpha(sigma_trace, n_complex)
-            reflection_R, absorption_A = model.reflection_R(n_complex)
-
-            results.append({
+            results_grid.append({
             "omega": omega,
             "eta": eta,
             "T": temperature,
-            "sigma_trace_real": np.real(sigma_trace),
-            "sigma_trace_imag": np.imag(sigma_trace),
-            "perc_inter": sigma_percentage_of_inter,
-            "perc_intra": sigma_percentage_of_intra,
-            "n_real": np.real(n_complex),
-            "n_imag": np.imag(n_complex),
-            "alpha": alpha,
-            "delta_alpha": delta_alpha,
-            "R": reflection_R,
-            "A": absorption_A,
+            "sigma_trace_real": np.real(sigma_trace_grid),
+            "sigma_trace_imag": np.imag(sigma_trace_grid),
+            "perc_inter": sigma_perc_grid,
+            "n_real": np.real(n_complex_grid),
+            "n_imag": np.imag(n_complex_grid),
+            "alpha": alpha_grid,
+            "delta_alpha": delta_alpha_grid,
+            "R": reflection_R_grid,
+            "A": absorption_A_grid,
             })
-            
-        df_optics = pd.DataFrame(results)
 
-        model.save_kubo_csv(df_optics, "df_optics")
+            if sigma_trace_drude is not None:
+                # ----------------------------------------------------------------------------
+                # Berücksichtigung des Drude-Terms
+                # ----------------------------------------------------------------------------
+
+                # Prozentualer Anteil der Interband-Beiträge im Gitter
+                sigma_perc_drude = 100 * np.real(sigma_inter_trace) / np.real(sigma_trace_drude)
+                
+                n_complex_drude = model.n_complex(sigma_trace_drude, omega, epsilon_r)
+                alpha_drude, delta_alpha_drude = model.alpha(sigma_trace_drude, n_complex_drude)
+                reflection_R_drude, absorption_A_drude = model.reflection_R(n_complex_drude)
+
+                results_drude.append({
+                "omega": omega,
+                "eta": eta,
+                "T": temperature,
+                "sigma_trace_real": np.real(sigma_trace_drude),
+                "sigma_trace_imag": np.imag(sigma_trace_drude),
+                "perc_inter": sigma_perc_drude,
+                "n_real": np.real(n_complex_drude),
+                "n_imag": np.imag(n_complex_drude),
+                "alpha": alpha_drude,
+                "delta_alpha": delta_alpha_drude,
+                "R": reflection_R_drude,
+                "A": absorption_A_drude,
+                })
+
+        df_optics_grid = pd.DataFrame(results_grid)
+        model.save_kubo_csv(df_optics_grid, "df_optics_grid")
         model.save_kubo_csv(df_sigma_ges, "df_sigma_ges")
 
-    if cfg.plot_kubo_macro:
-        df_optics = model.load_kubo_csv("df_optics")
+        if results_drude:
+            df_optics_drude = pd.DataFrame(results_drude)
+            model.save_kubo_csv(df_optics_drude, "df_optics_drude")
+        else:
+            model.delete_kubo_csv("df_optics_drude")
+
+    if plot_kubo_macro:
+
+        kubo_2d = get_cfg("kubo_2d", False)
+        kubo_3d = get_cfg("kubo_3d", False)
+        
+        axis1 = get_cfg("axis1", required=True)
+        axis2 = get_cfg("axis2", required=True)
+        z_axis = get_cfg("z_axis", required=True)
+        max_z = get_cfg("max_z", required=True)
+        fixed_axis = get_cfg("fixed_axis", required=True)
+        fixed_value = get_cfg("fixed_value", required=True)
+        plot_optics_drude = get_cfg("plot_optics_drude", required=True)
+
+        df_optics_grid = model.load_kubo_csv("df_optics_grid")
         df_sigma_ges = model.load_kubo_csv("df_sigma_ges")
+        df_optics_drude = model.load_kubo_csv("df_optics_drude")
+        
+            
+        if kubo_2d:
+            if plot_optics_drude:
+                plot.model_kubo_2D(axis1, df_optics_drude, z_axis, fixed_axis, fixed_value, axis2, max_z)
+            else:
+                plot.model_kubo_2D(axis1, df_optics_grid, z_axis, fixed_axis, fixed_value, axis2, max_z)
 
-        if cfg.kubo_2d:
-            plot.model_kubo_2D(cfg.axis1, df_optics, cfg.z_axis, cfg.fixed_axis, cfg.fixed_value, cfg.axis2, cfg.max_z)
-
-        if cfg.kubo_3d:
-            plot.model_kubo_3D(cfg.axis1, cfg.axis2, df_optics,  cfg.z_axis, cfg.fixed_axis, cfg.fixed_value, cfg.max_z)
-
-
-
+        if kubo_3d:
+            if plot_optics_drude:
+                plot.model_kubo_3D(axis1, axis2, df_optics_drude,  z_axis, fixed_axis, fixed_value, max_z)
+            else:
+                plot.model_kubo_3D(axis1, axis2, df_optics_grid,  z_axis, fixed_axis, fixed_value, max_z)

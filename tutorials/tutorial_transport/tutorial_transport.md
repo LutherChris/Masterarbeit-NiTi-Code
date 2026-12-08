@@ -4,7 +4,7 @@
 * The Quantum Espresso input files are located in the `examples/B2_uspp/B2_transport` folder.
   To begin, we define the parameters in the config.py file (`Masterarbeit-NiTi-Code/src/transport/lib`).
 
-  In my case:
+  In this example:
 ```
 prefix = "B2_transport"
 main_directory = "/home/chris/VS_code/Masterarbeit-NiTi-Code/examples/B2_uspp"
@@ -60,6 +60,6 @@ T_list = np.arange(10, 430, 10)
 * After the calculation, calc can be set back to `False` to plot the results using `plot = True`. 
 * The plot commands for the individual transport properties are already predefined.
   Individual plots can be activated or deactivated by removing or adding `#`. 
-  All parameters are explained in detail in the tabular overview `parameters/parameters_of_transport/parameters_transport.md`.
+  All parameters are explained in detail in the tabular overview `parameters_transport.md`.
 
 

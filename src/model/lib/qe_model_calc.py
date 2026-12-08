@@ -21,6 +21,10 @@ import lib.qe_model_models as models
 import lib.qe_model_pathmodels as pathmodels
 from lib.plot_config import FIGWIDTH, HFACTOR, SCATTER_CONFIG, BBOX, DATEIENNAME, SHOW, SAVE, TITEL
 
+"""
+Note on type hints (list): In function signatures and descriptions, (list) is historically used as a general label for various container like or table like data. Depending on the function, this may be a list, nested lists, tuple, np.ndarray, or pandas.DataFrame. Please follow the examples and default values in the code.
+"""
+
 # ######################################################################################
 # --------------------------------------------------------------------------------------
 # Hilfsfunktionen
@@ -293,6 +297,9 @@ def cylindrical_grid(k0: list,
         coords:         Liste der kpoints Koordinaten für Quantum Espresso
         dV_list:        Liste der Volumenelemente
     """
+    if z_axis is None:
+        raise ValueError("Parameter 'z_axis' fehlt beim zylindrischen Gitter")
+    
     # Maximum der Koordinatenachsen
     r_max = p[0]
     z_max = p[2]
@@ -990,6 +997,9 @@ def rotation_grid(k_grid_center: list,
         k_grid_rot:         Vektoren des rotierten k-Gitters am Ort der QE-Berechnungen {kx', ky', kz'}
         coords_rot          kpoints Koordinaten für QE des rotierten Gitters
     """
+    if u_axis is None or a_axis is None:
+        raise ValueError("Parameter 'u_axis' und 'a_axis' fehlen bei der Rotation") 
+    
     print(f"----> ursprüngliche Hauptachse: {u_axis}")
     print(f"----> Zielachse des neuen Gitters: {a_axis}")
 
@@ -2067,7 +2077,7 @@ def mme_statistics(df: pd.DataFrame,
 def sigma_k_inter(omega: float,
                   temperature: float,
                   eta: float, 
-                  df: pd.DataFrame,
+                  df_weights: pd.DataFrame,
                   df_original: list,
                   bandnumbers: list,
                   unit_cell_volume: float,
@@ -2080,7 +2090,7 @@ def sigma_k_inter(omega: float,
         omega:              Frequenz in rad/s
         temperature:        Temperatur in K
         eta:                positiver Parameter in rad/s
-        df:                 Pandas Dataframe für MME in (a.u.)
+        df_weights:                 Pandas Dataframe für MME in (a.u.)
         df_original:        Pandas Dataframe der Energien in Hartree
         bandnumbers:        Liste ausgewählter Bänder
         unit_cell_volume:   Volumen der Einheitszelle in (a.u.)^3
@@ -2090,14 +2100,14 @@ def sigma_k_inter(omega: float,
     """    
 
     for c in ("kx", "ky", "kz"):
-        if c not in df.columns or c not in df_original.columns:
+        if c not in df_weights.columns or c not in df_original.columns:
             raise KeyError(f"Spalte '{c}' fehlt in df oder df_original.")
 
-    if not df.index.equals(df_original.index):
+    if not df_weights.index.equals(df_original.index):
         raise ValueError("Zeilenindizes von df und df_original sind nicht identisch "
                         "- die Zuordnung Impulselement -> Bandenergie wäre falsch!")
 
-    if not np.allclose(df[["kx","ky","kz"]].to_numpy(),
+    if not np.allclose(df_weights[["kx","ky","kz"]].to_numpy(),
                     df_original[["kx","ky","kz"]].to_numpy(), atol=1e-10):
         raise ValueError("Die k-Werte von df und df_original stimmen nicht überein!")
         
@@ -2135,10 +2145,10 @@ def sigma_k_inter(omega: float,
                     if n != m :
                         fn = occ[n]
                         fm = occ[m]
-                        pnm_re = df[f"{a1}_re_{n}-{m}"]
-                        pnm_im = df[f"{a1}_im_{n}-{m}"]
-                        pmn_re = df[f"{a2}_re_{m}-{n}"]
-                        pmn_im = df[f"{a2}_im_{m}-{n}"]
+                        pnm_re = df_weights[f"{a1}_re_{n}-{m}"]
+                        pnm_im = df_weights[f"{a1}_im_{n}-{m}"]
+                        pmn_re = df_weights[f"{a2}_re_{m}-{n}"]
+                        pmn_im = df_weights[f"{a2}_im_{m}-{n}"]
                         pnm = pnm_re + 1j * pnm_im
                         pmn = pmn_re + 1j * pmn_im
                         pp = pnm * pmn              # Produk  <n|p|m><m|p|n>
@@ -2158,15 +2168,15 @@ def sigma_k_inter(omega: float,
     new_cols["sigma_inter_trace_real"] = np.real(trace)
     new_cols["sigma_inter_trace_imag"] = np.imag(trace)
 
-    new_df = pd.DataFrame(new_cols, index=df.index)
-    df = pd.concat([df.copy(), new_df], axis=1)
+    new_df = pd.DataFrame(new_cols, index=df_weights.index)
+    df_weights = pd.concat([df_weights.copy(), new_df], axis=1)
 
-    return df
+    return df_weights
 
 def sigma_k_intra(omega: float,
                   temperature: float,
                   eta: float, 
-                  df: pd.DataFrame,
+                  df_weights: pd.DataFrame,
                   df_original: list,
                   bandnumbers: list,
                   unit_cell_volume: float,
@@ -2179,7 +2189,7 @@ def sigma_k_intra(omega: float,
         omega:              Frequenz in rad/s
         temperature:        Temperatur in K
         eta:                positiver Parameter in rad/s
-        df:                 Pandas Dataframe für MME in (a.u.)
+        df_weights:                 Pandas Dataframe für MME in (a.u.)
         df_original:        Pandas Dataframe der Energien in Hartree
         bandnumbers:        Liste ausgewählter Bänder
         unit_cell_volume:   Volumen der Einheitszelle in (a.u.)^3
@@ -2189,14 +2199,14 @@ def sigma_k_intra(omega: float,
     """    
   
     for c in ("kx", "ky", "kz"):
-        if c not in df.columns or c not in df_original.columns:
+        if c not in df_weights.columns or c not in df_original.columns:
             raise KeyError(f"Spalte '{c}' fehlt in df oder df_original.")
 
-    if not df.index.equals(df_original.index):
+    if not df_weights.index.equals(df_original.index):
         raise ValueError("Zeilenindizes von df und df_original sind nicht identisch "
                         "- die Zuordnung Impulselement -> Bandenergie waere falsch!")
 
-    if not np.allclose(df[["kx","ky","kz"]].to_numpy(),
+    if not np.allclose(df_weights[["kx","ky","kz"]].to_numpy(),
                     df_original[["kx","ky","kz"]].to_numpy(), atol=1e-10):
         raise ValueError("Die k-Werte von df und df_original stimmen nicht ueberein!")
         
@@ -2230,10 +2240,10 @@ def sigma_k_intra(omega: float,
             part_nm = []
             for n in bandnumbers:      # Index n
                 fn = occ[n]
-                pnm_re = df[f"{a1}_re_{n}-{n}"]
-                pnm_im = df[f"{a1}_im_{n}-{n}"]
-                pmn_re = df[f"{a2}_re_{n}-{n}"]
-                pmn_im = df[f"{a2}_im_{n}-{n}"]
+                pnm_re = df_weights[f"{a1}_re_{n}-{n}"]
+                pnm_im = df_weights[f"{a1}_im_{n}-{n}"]
+                pmn_re = df_weights[f"{a2}_re_{n}-{n}"]
+                pmn_im = df_weights[f"{a2}_im_{n}-{n}"]
                 pnm = pnm_re + 1j * pnm_im
                 pmn = pmn_re + 1j * pmn_im
                 pp = pnm * pmn              # Produk  <n|p|m><m|p|n>
@@ -2252,10 +2262,10 @@ def sigma_k_intra(omega: float,
     new_cols["sigma_intra_trace_real"] = np.real(trace)
     new_cols["sigma_intra_trace_imag"] = np.imag(trace)
 
-    new_df = pd.DataFrame(new_cols, index=df.index)
-    df = pd.concat([df.copy(), new_df], axis=1)
+    new_df = pd.DataFrame(new_cols, index=df_weights.index)
+    df_weights = pd.concat([df_weights.copy(), new_df], axis=1)
 
-    return df
+    return df_weights
 
 def sigma_weights(df: pd.DataFrame,
                   lambdaP: int,
@@ -2285,15 +2295,13 @@ def sigma(df: pd.DataFrame):
     Args:
         df:     Pandas Dataframe
     Return:
-        sigma:          Leitfähigkeitstensor gesamt
         sigma_inter:    Interband-Anteil des Leitfähigkeitstensors
-        sigma:intra:    Intraband-Anteil des Leitfähigkeitstensors
+        sigma_intra:    Intraband-Anteil des Leitfähigkeitstensors
     """
     weights = df["weights"]
     axis = ["px", "py", "pz"]
     sigma_inter = np.zeros((3,3), dtype=complex) # Nullmatrix
     sigma_intra = np.zeros((3,3), dtype=complex) # Nullmatrix
-    sigma = np.zeros((3,3), dtype=complex) # Nullmatrix
     for i, a1 in enumerate(axis):
         for j, a2 in enumerate(axis):
             sigma_inter_a1a2 = df[f"sigma_inter_{a1}{a2}"]
@@ -2303,8 +2311,45 @@ def sigma(df: pd.DataFrame):
             intra = sum(sigma_intra_a1a2 * weights)
             sigma_inter[i][j] = inter
             sigma_intra[i][j] = intra
-            sigma[i][j] = inter + intra
-    return sigma, sigma_inter, sigma_intra
+    return sigma_inter, sigma_intra
+
+def sigma_trace(sigma_inter: float,
+                sigma_intra: float,
+                drude_weight: float=None,
+                eta: float=None,
+                omega: float=None):
+    """
+    - berechnet Spur/3 der Leitfähigkeit aus Inter- und Intraband-Anteilen
+    - kombiniert den Interband-Anteil wahlweise mit dem direkt berechneten Intraband-Tensor und/oder einem analytischen Drude-Term
+
+    Args:
+        sigma_inter:    Interband-Anteil des Leitfähigkeitstensors
+        sigma_intra:    Intraband-Anteil des Leitfähigkeitstensors
+        drude_weight:   Drude-Term
+        eta:            Streurate
+        omega:          Anregungsfrequenz
+    Return:
+        sigma_inter_trace:     Isotroper Mittelwert (Spur / 3) des Interband-Anteils.
+        sigma_intra_trace:     Isotroper Mittelwert (Spur / 3) des Intraband-Anteils.
+        sigma_trace_grid:      Gesamte isotrope Leitfähigkeit aus den beiden Tensor-Anteilen
+        sigma_trace_drude:     Gesamte isotrope Leitfähigkeit aus Interband-Spur und analytischem Drude-Term
+    """
+    sigma_inter_trace = np.trace(sigma_inter) / 3
+    sigma_intra_trace = np.trace(sigma_intra) / 3
+    sigma_trace_grid = sigma_inter_trace + sigma_intra_trace
+
+    if (drude_weight is not None) and (eta is not None) and (omega is not None):
+        siga_intra_drude = drude_weight / (eta - 1j*omega)
+        real = np.real(siga_intra_drude)
+        imag = np.imag(siga_intra_drude)
+        if (real < 0) or (imag < 0):
+            raise ValueError("Achtung: Realteil oder Imaginärteil von Intraband-Sigma ist nicht > 0 !")
+        sigma_trace_drude = sigma_inter_trace + siga_intra_drude
+    else:
+        sigma_trace_drude = None
+    
+    return sigma_inter_trace, sigma_intra_trace, sigma_trace_grid, sigma_trace_drude
+    
 
 # --------------------------------------------------------------------------------------
 # Berechnung der geamten Leitfähigkeit und anderer makroskopischer Größen
@@ -2316,7 +2361,6 @@ def df_to_sigma_tensors(df_sigma: pd.DataFrame):
     Args:
         df_sigma:   DataFrame mit den Sigma-Einträgen für verschiedene Parameter-Kombinationen N
     Return:
-        sigma:          Liste der Gesamt-Sigmas für verschiedene Parameter; shape (N, 3, 3)
         sigma_inter:    Liste aus Interband-Sigmas für verschiedene Parameter; shape(N, 3, 3)
         sigma_intra:    Liste aus Intraband-Sigmas für verschiedene Parameter; shape(N, 3, 3)
     """
@@ -2333,11 +2377,10 @@ def df_to_sigma_tensors(df_sigma: pd.DataFrame):
                 tensor[:, i, j] = re + 1j*im
         return tensor
 
-    sigma = tensor("sigma")
     sigma_inter = tensor("sigma_inter")
     sigma_intra = tensor("sigma_intra")
 
-    return sigma, sigma_inter, sigma_intra
+    return sigma_inter, sigma_intra
 
 def n_complex(sigma_trace: complex,
               omega: float,
@@ -2416,7 +2459,7 @@ def model_find_intersect(df: pd.DataFrame,
     elif point == "point_3":
         df_copy = df_copy.loc[(df_copy["ky"] == 0.5) & (df_copy["ky"] == 0.5)] # punkt 3
     else:
-        raise ValueError(f"point={point}; Verfügbar:\n point_1\n point_2A\n point_2B\n point_3")
+        raise ValueError(f"point={point}; Verfügbar:\n point_1: ky == kz\n point_2A: ky == kz & kx == ky\n point_2B: kx == ky\n point_3: ky == 0.5 & ky == 0.5")
 
     df_energy = df_copy[["band0", "band1", "diff"]].copy()
     #df_energy = df_energy.loc[(df_energy["band0"] < 0) & (df_energy["band1"] > 0)]
@@ -2780,7 +2823,7 @@ def model_solve_LS(df: pd.DataFrame,
                    symmetry: int = None,
                    coord_system: str = None,
                    no_a0: bool = False,
-                   max_coeffs: int = 1000,
+                   max_coeffs: int = 3000,
                    ridgeCV: bool = False,
                    ridge_alphas: list = np.logspace(-6, 2, 9),
                    col_weighting: bool = True,
@@ -3110,5 +3153,16 @@ def load_kubo_csv(csv_suffix):
     prefix = config.prefix
     path = config.path_prefix_out_directory()
     path_csv = os.path.join(path, f"{prefix}_{csv_suffix}.csv")
-    df = pd.read_csv(path_csv)
+    if os.path.exists(path_csv):
+        df = pd.read_csv(path_csv)
+    else:
+        print(f"Datei nicht gefunden:\n{path_csv}")
     return df
+
+def delete_kubo_csv(csv_suffix):
+    prefix = config.prefix
+    path = config.path_prefix_out_directory()
+    path_csv = os.path.join(path, f"{prefix}_{csv_suffix}.csv")
+    if os.path.exists(path_csv):
+        os.remove(path_csv)
+        print(f"Veraltete Datei gelöscht:\n{path_csv}")

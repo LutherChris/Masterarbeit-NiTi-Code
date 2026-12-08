@@ -5,21 +5,23 @@ import pandas as pd
 import lib.config as config
 from lib.plot_config import FIGWIDTH, HFACTOR, SCATTER_CONFIG, BBOX, DATEIENNAME, SHOW, SAVE, TITEL
 
+"""
+Note on type hints (list): In function signatures and descriptions, (list) is historically used as a general label for various container like or table like data. Depending on the function, this may be a list, nested lists, tuple, np.ndarray, or pandas.DataFrame. Please follow the examples and default values in the code.
+"""
+
 # #####################################################################################
 # Tricontour und trisurf-Plots
 # #####################################################################################
 
 # Globale Einstellungen des THz-aktiven Bereichs
-thz_diff=0.01241
-thz_diff_mev=12.41
-thz_bands=0.05
-thz_bands_mev=50.0
+
 
 def contourplots(a: list,
                  r: float,
                  df_all_df_for_plots: list,
                  df_all_peaks: list,
                  plottype: str,
+                 thz_diff: float,
                  levels: int = 30,
                  peaks: bool = True,
                  xlim_values: tuple = None,
@@ -36,6 +38,7 @@ def contourplots(a: list,
                                     "tricontour_diff"     "tricontour_band0"    "tricontour_band1"    "tricontour_limit_diff"
                                     "trisurf_diff"        "trisurf_band0"       "trisurf_band1"       "trisurf_all_bands"
         levels:                 Anzahl der Positionslinien im Plot
+        thz_diff:               THz-Filterkriterium der Banddifferenz
         peaks:                  Sollen auch die Peaks als Punkte geplottet werden?
         xlim_values:            Einschränkung der Plots auf einen Bereich der X-Achse
         ylim_values:            Einschränkung der Plots auf einen Bereich der y-Achse
@@ -268,14 +271,20 @@ def plot_bandsbands(df_all_df_for_plots: list,
 
 def plot_vs_phi(df_all_peaks: list,
                 df_phi_peaks: list,
-                R: float):
+                R: float,
+                thz_diff: float,
+                thz_bands: float):
     """
     - plottet die Banddifferenz und Bänder in Abhängigkeit des Rotationswinkels
     Args:
         df_all_peaks:   Pandas-Dataframe mit allen Peaks (lokale Minima) aller Pfade (all_peaks.csv)
         df_phi_peaks:   Pandas-Dataframe mit den Minima der Peaks
         R:              Radius für den Einheitsvektor u
+        thz_diff;       THz-Filterkriterium der Banddifferenz
+        thz_bands:      THz-Filterkriterium der Bänder
     """
+    thz_diff_mev = thz_diff*1000
+    thz_bands_mev = thz_bands*1000
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(FIGWIDTH,FIGWIDTH*HFACTOR)) # zwei Abbildungen nebeneinander
     
     # pro Winkel (phi) genau den Datenpunkt, bei dem die Differenz (diff) am geringsten ist

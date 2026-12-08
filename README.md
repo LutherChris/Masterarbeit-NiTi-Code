@@ -9,13 +9,13 @@ The code of `Quantum Espresso`is modified using the `dft2kp`-Patch.
 
 This Python code is divided into five main modules.
 
-| Module    | Usage                                                                                                       |
-| --------- | ----------------------------------------------------------------------------------------------------------- |
-| conv      | convergence tests of the self-consistency calculation of QE                                                 |
-| fermi     | plot of energy bands along high-symmetry lines in the Brillouin zone                                        |
-| thz       | investigation of THz environments using `bands.x`                                                           |
-| model     | calculation and modelling of bands, band differences and momentum matrix elements using `pw.x` and `bands.x`|
-| transport | calculation of transport properties using BoltzTrap2                                                        |
+| Module | Usage |
+| --- | --- |
+| conv | convergence tests of the self-consistency calculation of QE |
+| fermi | plot of energy bands along high-symmetry lines in the Brillouin zone |
+| thz | investigation of THz environments |
+| model | calculation and modeling of electronic band structures, transition energies, and momentum matrix elements, followed by the computation of electrical conductivity and related macroscopic properties within the Kubo–Greenwood formalism |
+| transport | calculation of transport properties using BoltzTrap2 |
 
 Detailed tutorials can be found in the tutorials folder.
 
@@ -26,18 +26,18 @@ The total energy is calculated based on the following QE parameters:
 - `ecutwfc`
 - `nk` in K_POINTS automatic: (nk nk nk 1 1 1)
 - `celldm(1)`
-- `degauss` for various smearing methods and nk
+- `degauss` for various `smearing methods` and `nk`
 
 The variation of the QE parameters is defined via lists.
 When the program runs, the QE input file is modified for each list entry.
 The QE calculation is then performed, and the converged total energy is extracted from the output file.
-The energies are saved as a CSV file in a conv_results subdirectory.
+The energies are saved as a CSV file in a subdirectory.
 After the calculation, the respective convergence curve can be plotted. 
 A defined convergence criterion is tested during the plot.
 
 ## Module fermi
 
-In the band_x.in file of QE a path is defined along highly symmetrical axes.
+In the `band_x.in` file (of QE) a path is defined along highly symmetrical axes.
 This small module plots the band structure from a QE Gnuplot output-file; it does not calculate it.
 First, the SCF- and the NSCF calculation must be performed manually via the terminal (pw.x and bands.x).
 In the Python configuration file of this module, the coordinate axes are adjusted according to this path.
@@ -56,31 +56,36 @@ Once the calculations are complete, the data can be plotted.
 
 ## Module model
 
-This module was developed to precisely determine the band crossings.
-It was also used to model space curves and to create precise models of band energies.
-This module is divided into the submodules `calc`, `use`, `plot`, and `path`.
+This module is designed to determine band crossings, model the space curves of nodal lines, and construct precise 3D models of electronic band energies or momentum matrix elements.
+In its current version, it also supports the numerical calculation of the electrical conductivity along with derived macroscopic transport properties using the Kubo–Greenwood formalism, where the summation is weighted by the volume elements of the respective k-points.
 
-In `calc`, the k-grid for calculations is defined and written to the QE input file in the Card block K_POINTS {crystal_b}.
-Various k-grids can be selected, for example, cartesian grids, cylindrical grids, or polar grids along a defined path.
+This module is divided into the submodules `calc`, `use`, `plot`, `path` and `kubo`.
+
+In `calc`, the k-grid for calculations is defined and written to the QE input file in the Card block `K_POINTS {crystal_b}`.
+Various k-grids can be selected, for example, cartesian grids, cylindrical grids, or polar grids along a defined path (via Frenet–Serret formulas).
+For each grid, the volume elements at every grid point are calculated using the Jacobian determinant.
 Subsequently, the band energies and the momentum matrix elements can be calculated using QE.
 The generated files are stored in a clear folder structure.
 Following the DFT calculation, the XML files from QE are read in during the analysis phase, and the relevant information is saved as a CSV file.
 Before modeling the band energies, coordinate transformations, PCA analysis, or data filtering to the THz-active region can be performed.
-After modeling, the model is compared with the QE data points to estimate initial inaccuracies.
+After modeling, the model is compared with the QE data to estimate initial inaccuracies.
 The calculated model coefficients are saved as text files for later use.
-Finally, macroscopic quantities such as conductivity can be estimated.
+Finally, the contribution of each k-point to the total conductivity can be calculated, with each contribution weighted by the volume elements defined by the grid.
 
 The `plot` submodule can be used to generate additional plots of the models and the QE data.
 For example, it offers 2D slider plots, 3D plots with energy as the color axis, and plots that show the errors as a function of various model orders.
 
-The `path` submodule performs an calculation of space curves along lines of band intersections.
+The `path` submodule performs an calculation of space curves along lines of band intersections ("nodal lines").
 The space curves are required for specific models.
 
 In the submodule `use`, the models are applied. 
-Tthe fitted model function can be plotted on various grids and compared with the QE energies from other grids. 
+The fitted model function can be plotted on various grids and compared with the QE energies from other grids. 
 This comparison allows for an assessment of the model's final accuracy, as it reveals any possible oscillations in the model.
+
+The `kubo` submodule computes the macroscopic conductivity and derived optical properties, such as reflectivity, by incorporating contributions from different local grids.
+
 
 ## Module transport
 
-This module uses the Python library BoltzTraP2 to interpolate the band energies of QE and calculates transport parameters using the linearized Boltzmann transport equation.
+This module uses the Python library `BoltzTraP2` to interpolate the band energies of QE and calculates transport parameters using the linearized Boltzmann transport equation.
 It was used to calculate transport quantities with BoltzTraP2 in a preliminary study for my master’s thesis.

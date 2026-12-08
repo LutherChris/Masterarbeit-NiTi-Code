@@ -12,31 +12,55 @@ from lib.plot_config import PLOT_SETTINGS
 # --------------------------------------------------------------------------------------
 
 def run(cfg):
+
     # Laden der Plot-Einstellungen aus plot_config.py
     plt.rcParams.update(PLOT_SETTINGS)
-    
-    # ###################################################################################
-    # Standard-Parameter, wenn nicht vorhanden
-    decimals = cfg.decimals if hasattr(cfg, "decimals") else (print("Achtung: 'decimals' fehlt - setze Standard: 12"), 12)[1]
-    rotation = cfg.rotation if hasattr(cfg, "rotation") else (print("Achtung: 'rotation' fehlt - setze Standard: False"), False)[1]             
-    modeltype = cfg.modeltype if hasattr(cfg, "modeltype") else (print("Achtung: 'modeltype' fehlt - setze Standard: 'out-Dateien'"), "out-Dateien")[1]
-    symmetry = cfg.symmetry if hasattr(cfg, "symmetry") else (print("Achtung: 'symmetry' fehlt - setze Standard: 1"), 1)[1]
-    no_a0 = cfg.no_a0 if hasattr(cfg, "no_a0") else (print("Achtung: 'no_a0' fehlt - setze Standard: False"), False)[1]
+    df = None
+    df_mme = None
 
-    coord_basis = cfg.coord_basis if hasattr(cfg, "coord_basis") else (print("Achtung: 'coord_basis' fehlt - noch keine Pfad-Berechnung? - setze: None"), None)[1]
-    a_coeffs = cfg.a_coeffs if hasattr(cfg, "a_coeffs") else (print("Achtung: 'a_coeffs' fehlt - noch keine Pfad-Berechnung? - setze: []"), None)[1]
-    b_coeffs = cfg.b_coeffs if hasattr(cfg, "b_coeffs") else (print("Achtung: 'b_coeffs' fehlt - noch keine Pfad-Berechnung? - setze: []"), None)[1]
-    modeltype_path = cfg.modeltype_path if hasattr(cfg, "modeltype_path") else (print("Achtung: 'modeltype_path' fehlt - noch keine Pfad-Berechnung? - setze: None"), None)[1]
-    
+    def get_cfg(parameter, default=None, required=False):
+        if hasattr(cfg, parameter):
+            return getattr(cfg, parameter)
+        if required:
+            raise ValueError(f"Pflicht-Parameter '{parameter}' fehlt in der Konfiguration!")
+        print(f"Optionaler Parameter '{parameter}' fehlt: Setze Standard: {default}")
+        return default
+
     # ###################################################################################
-    # Hilfsfunktionen für:
-    #   Generierung des Gitters
-    #   Berechnung/Analyse/Anpassung des Dataframes der Energie
-    #   Berechnung/Analyse des Dataframes der Matrix-Impuls-Elemente
-    #   Berechnung des Modells
+    # Einige Pflichtparameter
     # ###################################################################################
 
-    def make_grid(p, n, grid_type, rotation, plot=False):
+    # Hauptparameter
+    plot_grid = get_cfg("plot_grid", False)
+    calc_dft = get_cfg("calc_dft", False)
+    calc_mme = get_cfg("calc_mme", False)
+    analysis = get_cfg("analysis", False)
+    load_csv = get_cfg("load_csv", False)
+    calc_model = get_cfg("calc_model", False)
+    calc_kubo = get_cfg("calc_kubo", False)
+
+    # Gitter und Ordner - Pflichtparameter
+    k0 = get_cfg("k0", required=True)
+    p_cfg = get_cfg("p", required=True)
+    n_cfg = get_cfg("n", required=True)
+    datlabel = get_cfg("datlabel", required=True)
+    grid_type = get_cfg("grid_type", required=True)
+    coord_system = get_cfg("coord_system", required=True)
+    modeltype = get_cfg("modeltype", "out-data") # Ordner, wenn keine Modellierung stattfindet
+    
+    # Sonstige Optionalen Parameter
+    decimals = get_cfg("decimals", 12)
+
+    # Sonstige Parameter
+   
+    a_coeffs = get_cfg("a_coeffs", None)
+    b_coeffs = get_cfg("b_coeffs", None)
+    
+    # ###################################################################################
+    # Hilfsfunktionen
+    # ###################################################################################
+
+    def make_grid(p, n):
         """
         - Generierung der Gitter, je nachdem welche Form und ob es rotiert wird
         - Rotation des Gitters für bestimmte Gittertypen (optional)
@@ -44,85 +68,109 @@ def run(cfg):
         """
         print(f"Generierung des Gitters: grid_type={grid_type}")
 
+        rotation = get_cfg("rotation", False)
+
+        if rotation:
+            u_axis = get_cfg("u_axis", required=True)
+            a_axis = get_cfg("a_axis", required=True)
+
         # -------------------------------------------------------------------------------
         # Festlegung des Gitters durch Parameter grid_type und entsprechende Funktionsvariablen; optionale Rotation für bestimmte Gittertypen
         # -------------------------------------------------------------------------------
         if grid_type == "regular":
             print("- kartesisches Gitters")
-            k_grid, k_grid_center, coords, dV_list = model.regular_grid(cfg.k0, p, n, decimals=decimals)
+            k_grid, k_grid_center, coords, dV_list = model.regular_grid(k0, p, n, decimals=decimals)
             t_grid, v_grid = None, None
             if rotation:
                 print(f"- Rotation des Gitters:")
-                k_grid, coords = model.rotation_grid(k_grid_center, cfg.k0, cfg.u_axis, cfg.a_axis, decimals=decimals)
+                k_grid, coords = model.rotation_grid(k_grid_center, k0, u_axis, a_axis, decimals=decimals)
+
         elif grid_type == "cylindrical":
             print("- zylindrisches Gitter")
 
-            # Standartparameter
-            z_axis = cfg.z_axis if hasattr(cfg, "z_axis") else (print("Achtung: 'z_axis' fehlt - setze Standard: None"), None)[1]
-            phi_sym = cfg.phi_sym if hasattr(cfg, "phi_sym") else (print("Achtung: 'phi_sym' fehlt - setze Standard: 1"), 1)[1]
-            n_phi_min = cfg.n_phi_min if hasattr(cfg, "n_phi_min") else (print("Achtung: 'n_phi_min' fehlt - setze Standard: 2"), 2)[1]
-            R_dense = cfg.R_dense if hasattr(cfg, "R_dense") else (print("Achtung: 'R_dense' fehlt - setze Standard: None"), None)[1]
-            r_sigma = cfg.r_sigma if hasattr(cfg, "r_sigma") else (print("Achtung: 'r_sigma' fehlt - setze Standard: None"), None)[1]
-            base_weight = cfg.base_weight if hasattr(cfg, "base_weight") else (print("Achtung: 'base_weight' fehlt - setze Standard: 0.25"), 0.25)[1]
+            z_axis = get_cfg("z_axis", required=True)
+            phi_sym = get_cfg("phi_sym", 1)
+            n_phi_min = get_cfg("n_phi_min", 2)
+            R_dense = get_cfg("R_dense", None)
+            r_sigma = get_cfg("r_sigma", None)
+            base_weight = get_cfg("base_weight", 0.25)
 
-            
-            k_grid, k_grid_center, coords, dV_list = model.cylindrical_grid(cfg.k0, z_axis, p, n, phi_sym, n_phi_min, R_dense, r_sigma, base_weight, decimals=decimals)
+            k_grid, k_grid_center, coords, dV_list = model.cylindrical_grid(k0, z_axis, p, n, phi_sym, n_phi_min, R_dense, r_sigma, base_weight, decimals=decimals)
             t_grid, v_grid = None, None
             if rotation:
                 raise ValueError(f"Achtung: Rotation funktioniert nicht in diesem Gitter!")
+            
         elif grid_type == "path":
             print("- Polar-Gitter entlang des Pfades")
 
-            # Standartparameter
-            path_phi_sym = cfg.path_phi_sym if hasattr(cfg, "path_phi_sym") else (print("Achtung: 'path_phi_sym' fehlt - setze Standard: 1"), 1)[1]
-            path_n_phi_min = cfg.path_n_phi_min if hasattr(cfg, "path_n_phi_min") else (print("Achtung: 'path_n_phi_min' fehlt - setze Standard: None"), None)[1]
-            non_equidistant = cfg.non_equidistant if hasattr(cfg, "non_equidistant") else (print("Achtung: 'non_equidistant' fehlt - setze Standard: None"), None)[1]
-            path_rho_dense = cfg.path_rho_dense if hasattr(cfg, "path_rho_dense") else (print("Achtung: 'path_rho_dense' fehlt - setze Standard: None"), None)[1]
-            path_rho_sigma = cfg.path_rho_sigma if hasattr(cfg, "path_rho_sigma") else (print("Achtung: 'path_rho_sigma' fehlt - setze Standard: None"), None)[1]
-            path_base_weight = cfg.path_base_weight if hasattr(cfg, "path_base_weight") else (print("Achtung: 'path_base_weight' fehlt - setze Standard: 0.25"), 0.25)[1]
-            path_no_rho0 = cfg.path_no_rho0 if hasattr(cfg, "path_no_rho0") else (print("Achtung: 'path_no_rho0' fehlt - setze Standard: False"), False)[1]
+            modeltype_path = get_cfg("modeltype_path", required=True)
+            a_coeffs = get_cfg("a_coeffs", required=True)
+            b_coeffs = get_cfg("b_coeffs", required=True)
+            path_phi_sym = get_cfg("path_phi_sym", 1)
+            path_n_phi_min = get_cfg("path_n_phi_min", None)
+            non_equidistant = get_cfg("non_equidistant", None)
+            path_rho_dense = get_cfg("path_rho_dense", None)
+            path_rho_sigma = get_cfg("path_rho_sigma", None)
+            path_base_weight = get_cfg("path_base_weight", 0.25)
+            path_no_rho0 = get_cfg("path_no_rho0", False)
 
-            k_grid, k_grid_center, coords, t_grid, dV_list = model.path_grid(modeltype_path, cfg.k0, p, n, a_coeffs, b_coeffs, path_phi_sym, path_n_phi_min, non_equidistant, path_rho_dense, path_rho_sigma, path_base_weight, path_no_rho0, decimals=decimals)
+            k_grid, k_grid_center, coords, t_grid, dV_list = model.path_grid(modeltype_path, k0, p, n, a_coeffs, b_coeffs, path_phi_sym, path_n_phi_min, non_equidistant, path_rho_dense, path_rho_sigma, path_base_weight, path_no_rho0, decimals=decimals)
             v_grid = None
             if rotation:
                 raise ValueError(f"Achtung: Rotation funktioniert nicht in diesem Gitter!")
+            
         elif grid_type == "path_grid_semi_regular":
             print("- Gitter entlang des Pfades aus verschobenen Pfaden")
-            k_grid, k_grid_center, coords, t_grid, v_grid, dV_list = model.path_grid_semi_regular(modeltype_path, cfg.k0, p, n, a_coeffs, b_coeffs, decimals=decimals)
+
+            modeltype_path = get_cfg("modeltype_path", required=True)
+            a_coeffs = get_cfg("a_coeffs", required=True)
+            b_coeffs = get_cfg("b_coeffs", required=True)
+
+            k_grid, k_grid_center, coords, t_grid, v_grid, dV_list = model.path_grid_semi_regular(modeltype_path, k0, p, n, a_coeffs, b_coeffs, decimals=decimals)
             if rotation:
                 raise ValueError(f"Achtung: Rotation funktioniert nicht in diesem Gitter!")
+            
         elif grid_type == "path_grid_2B":
             print("- Gitter für Punkt 2B")
 
-            # Standartparameter
-            path_phi_sym = cfg.path_phi_sym if hasattr(cfg, "path_phi_sym") else (print("Achtung: 'path_phi_sym' fehlt - setze Standard: 1"), 1)[1]
-            path_phi_sigma = cfg.path_phi_sigma if hasattr(cfg, "path_phi_sigma") else (print("Achtung: 'path_phi_sigma' fehlt - setze Standard: 1"), 1)[1]
-            path_rho_sigma = cfg.path_rho_sigma if hasattr(cfg, "path_rho_sigma") else (print("Achtung: 'path_rho_sigma' fehlt - setze Standard: None"), None)[1]
-            path_rho_sigmaB = cfg.path_rho_sigmaB if hasattr(cfg, "path_rho_sigmaB") else (print("Achtung: 'path_rho_sigmaB' fehlt - setze Standard: None"), None)[1]
-            path_no_rho0 = cfg.path_no_rho0 if hasattr(cfg, "path_no_rho0") else (print("Achtung: 'path_no_rho0' fehlt - setze Standard: False"), False)[1]
+            a_coeffs = get_cfg("a_coeffs", required=True)
+            path_phi_sym = get_cfg("path_phi_sym", 1)
+            path_phi_sigma = get_cfg("path_phi_sigma", None)
+            path_rho_sigma = get_cfg("path_rho_sigma", None)
+            path_rho_sigmaB = get_cfg("path_rho_sigmaB", None)
+            path_no_rho0 = get_cfg("path_no_rho0", False)
 
-            k_grid, k_grid_center, coords, t_grid, dV_list = model.path_grid_2B(cfg.k0, p, n, a_coeffs, path_phi_sym, path_phi_sigma, path_rho_sigma, path_rho_sigmaB, path_no_rho0, decimals=decimals)
+            k_grid, k_grid_center, coords, t_grid, dV_list = model.path_grid_2B(k0, p, n, a_coeffs, path_phi_sym, path_phi_sigma, path_rho_sigma, path_rho_sigmaB, path_no_rho0, decimals=decimals)
             v_grid = None
             if rotation:
                 raise ValueError(f"Achtung: Rotation funktioniert nicht in diesem Gitter!")
+            
         else:
             raise ValueError(f"Folgende grid_type sind momentan möglich:\n regular\n cylindrical\n path\n path_grid_semi_regular\n path_grid_2B")
         
         # -------------------------------------------------------------------------------
         # Plot des Gitters
         # -------------------------------------------------------------------------------
-        if plot:
+        if plot_grid:
+
+            plot_u = get_cfg("u", required=True)
+            plot_a = get_cfg("a", required=True)
+            plot_v = get_cfg("v", required=True)
+            plot_R = get_cfg("R", required=True)
+            plot_r = get_cfg("r", required=True)
+            plot_phi_steps = get_cfg("phi_steps", required=True)
+
             # Unterscheidung für verschiedene Titel
             if rotation:
-                model.plot_grid(k_grid, cfg.k0, cfg.u, cfg.R, cfg.a, cfg.r, cfg.v, cfg.phi_steps, "k-Gitter gedreht")
+                model.plot_grid(k_grid, k0, plot_u, plot_R, plot_a, plot_r, plot_v, plot_phi_steps, "k-Gitter gedreht")
             else:
-                model.plot_grid(k_grid, cfg.k0, cfg.u, cfg.R, cfg.a, cfg.r, cfg.v, cfg.phi_steps, "k-Gitter für QE")
-            model.plot_grid(k_grid_center, cfg.k0, cfg.u, cfg.R, cfg.a, cfg.r, cfg.v, cfg.phi_steps, "k-Gitter im Koordinatenursprung")
+                model.plot_grid(k_grid, k0, plot_u, plot_R, plot_a, plot_r, plot_v, plot_phi_steps, "k-Gitter für QE")
+            model.plot_grid(k_grid_center, k0, plot_u, plot_R, plot_a, plot_r, plot_v, plot_phi_steps, "k-Gitter im Koordinatenursprung")
         print(f"Gitter erfolgreich definiert")
         print()
         return k_grid, k_grid_center, coords, t_grid, v_grid, dV_list
 
-    def make_analysis_energy(p, p_str, n_str, k_grid_center, t_grid, v_grid, dV_list, coord_system, grid_type, coord_basis, pca, find_intersection):
+    def make_analysis_energy(p, p_str, n_str, k_grid_center, t_grid, v_grid, dV_list, bandnumbers, pca, find_intersection):
         """
         - Lade Daten aus der Ausgabe-Dateie der QE-Berechnung 
             df:     xml-file für die Energieberechnung
@@ -137,12 +185,13 @@ def run(cfg):
         # Lade Daten aus der Ausgabe-Dateie der QE-Berechnung + Speicherung
         # -------------------------------------------------------------------------------
         print("- Lade Daten aus xml-File und speichere als Dataframe (Energie)")
-        df_original, df = model.model_xml_to_df(cfg.k0, p_str, n_str, k_grid_center, cfg.datlabel, cfg.bandnumbers, t_grid, v_grid, dV_list)
+        df_original, df = model.model_xml_to_df(k0, p_str, n_str, k_grid_center, datlabel, bandnumbers, t_grid, v_grid, dV_list)
+    
         # Speichern
-        model.model_save_csv(df_original, p_str, n_str, cfg.datlabel, "df_original", modeltype)
+        model.model_save_csv(df_original, p_str, n_str, datlabel, "df_original", modeltype)
 
         # -------------------------------------------------------------------------------
-        # Koordinatentransformationen (optional)
+        # Koordinatentransformationen (automatisch)
         # -------------------------------------------------------------------------------
         # Skalierung des Gitters
         if coord_system == "xyz_scaled":
@@ -151,47 +200,54 @@ def run(cfg):
 
         # Transformation des Gitters in Pfadvektoren, wenn grid_type kein Pfadgitter ist.
         if (coord_system == "path") and (grid_type != "path") and (grid_type != "path_grid_semi_regular") and (grid_type != "path_grid_2B"):
-            print("- Transformaion des Gitters in Pfadkoordinaten")
-            
-            if coord_basis == "xyz_scaled":
-                df = model.scale_grid(df, k_grid_center, p, grid_type)
-            
-            # Standartparameter
-            bounds = cfg.bounds if hasattr(cfg, "bounds") else (print("Achtung: 'bounds' fehlt - setze Standard: (-2,2)"), (-2,2))[1]
-            tol = cfg.tol if hasattr(cfg, "tol") else (print("Achtung: 'tol' fehlt - setze Standard: 1e-7"), 1e-7)[1]
-            xatol = cfg.xatol if hasattr(cfg, "xatol") else (print("Achtung: 'xatol' fehlt - setze Standard: 1e-8"), 1e-8)[1]   
+            print("- Transformation des Gitters in Pfadkoordinaten")
 
-            df = model.path_transformation(df, a_coeffs, b_coeffs, modeltype_path, coord_basis, bounds, tol, xatol)
+            coord_basis_path_transformation = get_cfg("coord_basis_path_transformation", required=True)
+
+            if coord_basis_path_transformation == "xyz_scaled":
+                df = model.scale_grid(df, k_grid_center, p, grid_type)
+
+            modeltype_path = get_cfg("modeltype_path", required=True)
+            a_coeffs = get_cfg("a_coeffs", required=True)
+            b_coeffs = get_cfg("b_coeffs", required=True)
+            bounds = get_cfg("bounds", (-2, 2))
+            tol = get_cfg("tol", 1e-7)
+            xatol = get_cfg("xatol", 1e-8)
+
+            df = model.path_transformation(df, a_coeffs, b_coeffs, modeltype_path, coord_basis_path_transformation, bounds, tol, xatol)
 
         # -------------------------------------------------------------------------------
         # Hauptkomponentenanalyse (optional) ; funktioniert nur im regular-Gitter
         # -------------------------------------------------------------------------------
         if pca:
+            energy_pca = get_cfg("energy_pca", required=True)
+ 
             if grid_type == "regular":
-                print(f"- Hauptkomponentenanalyse von {cfg.energy}")
+                print(f"- Hauptkomponentenanalyse von {energy_pca}")
                 # Berechnung des Gradienten und Krümmung
-                df = model.model_gradient(df, cfg.energy)
-                df = model.model_gradient(df, f"grad_{cfg.energy}")
+                df = model.model_gradient(df, energy_pca)
+                df = model.model_gradient(df, f"grad_{energy_pca}")
                 # Hauptkomponentenanalyse
-                model.model_PCA(df, cfg.energy)
-                model.model_mean_curv(df, cfg.energy)
+                model.model_PCA(df, energy_pca)
+                model.model_mean_curv(df, energy_pca)
             else:
                 raise ValueError("Hauptkomponentenanalyse kann nur in karteschen Gittern berechnet werden.")
                                
         # -------------------------------------------------------------------------------
-        # Berechnung des Schnittpunktes
+        # Berechnung des Schnittpunktes (optional)
         # -------------------------------------------------------------------------------
         if find_intersection:
             print("- Berechnung des Schnittpunktes")
-            model.model_find_intersect(df, cfg.intersect_point)
+            intersect_point = get_cfg("intersect_point", required=True)
+            model.model_find_intersect(df, intersect_point)
 
         # -------------------------------------------------------------------------------
         # Speichern
         # -------------------------------------------------------------------------------
-        model.model_save_csv(df, p_str, n_str, cfg.datlabel, "df", modeltype)
+        model.model_save_csv(df, p_str, n_str, datlabel, "df", modeltype)
         return df
         
-    def make_analysis_mme(p_str, n_str):
+    def make_analysis_mme(p_str, n_str, bandnumbers):
         """
          - Lade Daten aus den Ausgabe-Dateien der QE-Berechnung 
             df_mme: p_avg.dat-file der Impulselemente-Berechnung
@@ -201,24 +257,24 @@ def run(cfg):
         # Lade Daten aus den Ausgabe-Dateie der QE-Berechnung + Speicherung
         # -------------------------------------------------------------------------------
         # Prüfe, ob Daten der Matrix-Elemente vorliegen und falls ja, werden sie gelesen
-        if os.path.exists(config.path_p_avg_copy(cfg.datlabel, p_str, n_str)):
+        if os.path.exists(config.path_p_avg_copy(datlabel, p_str, n_str)):
             print("Lade Daten aus p_avg.dat und speichere als Dataframe (Matrix-Impuls-Elemente)")
-            df_mme = model.mme_to_df(p_str, n_str, cfg.datlabel, bandnumbers=cfg.bandnumbers)
+            df_mme = model.mme_to_df(p_str, n_str, datlabel, bandnumbers=bandnumbers)
             # Speichern
-            model.model_save_csv(df_mme, p_str, n_str, cfg.datlabel, "df_mme", modeltype)
+            model.model_save_csv(df_mme, p_str, n_str, datlabel, "df_mme", modeltype)
         else:
             print("Es liegen keine Matrix-Impuls-Elemente als p_avg.dat vor!")
             df_mme = None
 
         return df_mme
 
-    def make_merge_and_cut(df, df_mme, coord_system, cut_df_for_fit, no_000, mme_statistics):
+    def make_merge_and_cut(df, p_str, n_str, df_mme, coord_system, cut_df_for_fit, no_000, mme_statistics):
         # -------------------------------------------------------------------------------
         # Matrix Elemente dem Dataframe der Energie hinzufügen
         # -------------------------------------------------------------------------------
         print("- Hinzufügen der Matrix Elemente zum Dataframe der Energie")
         # Dataframe der Energie zur Sicherheit vorher speichern
-        model.model_save_csv(df, p_str, n_str, cfg.datlabel, "df_energy", modeltype)
+        model.model_save_csv(df, p_str, n_str, datlabel, "df_energy", modeltype)
         df = model.merge_df_dfmme(df, df_mme)
 
         # -------------------------------------------------------------------------------
@@ -233,64 +289,31 @@ def run(cfg):
         # -------------------------------------------------------------------------------
         if cut_df_for_fit: 
             print("- Zuschneiden der Daten auf den THz-aktiven Bereich")
-            df = model.model_cut_df_to_thz_range(df, cfg.cut_value_diff, cfg.cut_value_bands, coord_system, cfg.complete_cut)
+
+            cut_value_diff = get_cfg("cut_value_diff", required=True)
+            cut_value_bands = get_cfg("cut_value_bands", required=True)
+            complete_cut = get_cfg("complete_cut", required=True)
+
+            df = model.model_cut_df_to_thz_range(df, cut_value_diff, cut_value_bands, coord_system, complete_cut)
 
         # -------------------------------------------------------------------------------
         # Berechnung statistischer Größen für die Matrix-Elemente (optional)
         # -------------------------------------------------------------------------------
         if mme_statistics:
             print("- Berechnung statistische Größen der Matrix-Impuls-Elemente")
-            model.mme_statistics(df, cfg.df_key)
+
+            df_key = get_cfg("df_key", required=True)
+
+            model.mme_statistics(df, df_key)
 
         # -------------------------------------------------------------------------------
         # Speichern
         # -------------------------------------------------------------------------------
-        model.model_save_csv(df, p_str, n_str, cfg.datlabel, "df", modeltype)
+        model.model_save_csv(df, p_str, n_str, datlabel, "df", modeltype)
 
         return df
 
-    def make_kubo(df, kubo_params):
-        # Standard-Parameter
-        spin_degeneracy = cfg.spin_degeneracy if hasattr(cfg, "spin_degeneracy") else (print("Achtung: 'spin_degeneracy' fehlt - setze Standard: 2"), 2)[1]
-
-        # Energie-Daten hin Hartree
-        df_original = model.model_load_df(p_str, n_str, cfg.datlabel, "df_original", modeltype)
-
-        # Entfernung der \rho=0 Werte!
-        if cfg.coord_system=="path":
-            print(f"-- Entfernung von rho=0 aus den Daten ")
-            df = model.model_cut_000(df, "path")
-            df_original = model.model_cut_000(df_original, "path")
-
-        # Gewichte
-        df = model.sigma_weights(df, lambdaP=cfg.lambdaP, unit_cell_volume=cfg.unit_cell_volume)
-
-        rows = []
-        axis = ["px", "py", "pz"]
-        # verschachtelte Schleifen über alle Parameter
-        for omega, eta, temperature in product(*kubo_params):
-
-            # Berechnung der Inter und Intrabandbeiträge zur Leitfähigkeit pro k-Punkt
-            df_k = model.sigma_k_inter(omega, temperature, eta, df, df_original, cfg.bandnumbers, cfg.unit_cell_volume, spin_degeneracy)   
-            df_k = model.sigma_k_intra(omega, temperature, eta, df_k, df_original, cfg.bandnumbers, cfg.unit_cell_volume, spin_degeneracy)
-
-            ## Leitfähigkeit pro Gitter
-            sigma, sigma_inter, sigma_intra = model.sigma(df_k)
-            
-            ## Speichern der Leifähigkeit in abhängigkeit der äußeren Parameter in einem DataFrame
-            row = {"omega": omega, "eta": eta, "T": temperature}
-            tensors = {"sigma": sigma, "sigma_inter": sigma_inter, "sigma_intra": sigma_intra}
-            for name, tensor in tensors.items():
-                for i, a1 in enumerate(axis):
-                    for j, a2 in enumerate(axis):
-                        val = tensor[i, j]
-                        row[f"{name}_{a1}{a2}_real"] = np.real(val)
-                        row[f"{name}_{a1}{a2}_imag"] = np.imag(val)
-            rows.append(row)
-        df_sigma = pd.DataFrame(rows)
-        return df_sigma
-
-    def make_model(p_str, n_str, df, orders, a0_correction):
+    def make_model(p_str, n_str, df, orders, energy_model, model_params):
         """       
         - Anpassung des (einzigen!) konstanten Koeffizienten (optional)
         - Speichern der Koeffizienten und deren Indizes
@@ -303,93 +326,142 @@ def run(cfg):
         """
         Ist die Anzahl der Koeffizieten > max_coeffs, wird kein Modell berechnet. Der Parameter stop_loop wird von der Funktion model_solve_LS auf True gesetzt und np.nan wird zurückgegeben. Gilt Anzahl der Koeffizieten < max_coeffs,, wird die Loop-Schleife innerhalb model_solve_LS durchgeführt.
         """
-        coeffs, stop_loop = model.model_solve_LS(df, modeltype, cfg.energy, orders, symmetry, cfg.coord_system, no_a0, cfg.max_coeffs, ridgeCV=cfg.ridgeCV, ridge_alphas=cfg.ridge_alphas, col_weighting=cfg.col_weighting, a_coeffs=a_coeffs, b_coeffs=b_coeffs)
+        max_coeffs, no_a0, symmetry, ridgeCV, ridge_alphas, col_weighting, a0_correction, cut_value_diff, cut_value_bands = model_params
+
+        coeffs, stop_loop = model.model_solve_LS(df, modeltype, energy_model, orders, symmetry, coord_system, no_a0, max_coeffs, ridgeCV=ridgeCV, ridge_alphas=ridge_alphas, col_weighting=col_weighting, a_coeffs=a_coeffs, b_coeffs=b_coeffs)
 
         if stop_loop:
-            return np.nan, np.nan, np.nan
+            if (cut_value_diff is not None) and (cut_value_bands is not None):
+                return np.nan, np.nan
+            else:
+                return np.nan, None
         else:
             # ---------------------------------------------------------------------------
             # Anpassung des (einzigen!) konstanten Koeffizienten (optional)
             # ---------------------------------------------------------------------------
             if a0_correction:
-                coeffs = model.model_a0_correction(df, modeltype, cfg.energy, coeffs, orders, symmetry, no_a0, a_coeffs, b_coeffs)
+                coeffs = model.model_a0_correction(df, modeltype, energy_model, coeffs, orders, symmetry, no_a0, a_coeffs, b_coeffs)
 
             # ---------------------------------------------------------------------------
             # Speichern der Koeffizienten und deren Indizes
             # ---------------------------------------------------------------------------
-            model.model_save_array(coeffs, p_str, n_str, cfg.datlabel, f"coeffs_{cfg.energy}", modeltype)
+            model.model_save_array(coeffs, p_str, n_str, datlabel, f"coeffs_{energy_model}", modeltype)
             
             # ---------------------------------------------------------------------------
             # Auswertung des Modells auf dem Gitter
             # ---------------------------------------------------------------------------
-            df = model.model_use_on_grid(df, cfg.energy, modeltype, orders, coeffs, cfg.coord_system, symmetry, no_a0, a_coeffs, b_coeffs)
-            model.model_save_csv(df, p_str, n_str, cfg.datlabel, "df", modeltype)
+            df = model.model_use_on_grid(df, energy_model, modeltype, orders, coeffs, coord_system, symmetry, no_a0, a_coeffs, b_coeffs)
+            model.model_save_csv(df, p_str, n_str, datlabel, "df", modeltype)
             
             # ---------------------------------------------------------------------------
             # Berechnung der maximalen Fehler an den Gitterpunkten
             # ---------------------------------------------------------------------------
-            err = float(max(df[f"error_{cfg.energy}"]))
-            # THz-Bedingung
-            df_thz = df.copy()
-            df_thz = df_thz.loc[(df_thz["diff"] < cfg.cut_value_diff) & (df_thz["band1"] < cfg.cut_value_bands) & (df_thz["band0"] > -cfg.cut_value_bands)]
-            err_thz = float(max(df_thz[f"error_{cfg.energy}"]))
+            err = float(max(df[f"error_{energy_model}"]))
+
+            if (cut_value_diff is not None) and (cut_value_bands is not None):
+                # THz-Bedingung
+                df_thz = df.copy()
+                df_thz = df_thz.loc[(df_thz["diff"] < cut_value_diff) & (df_thz["band1"] < cut_value_bands) & (df_thz["band0"] > -cut_value_bands)]
+                err_thz = float(df_thz[f"error_{energy_model}"].max()) if not df_thz.empty else np.nan
+            else:
+                err_thz = None
             
             return err, err_thz
 
+    def make_kubo(df_mme, df_original, kubo_params, spin_degeneracy, bandnumbers, unit_cell_volume, lambdaP):
+
+        # Entfernung der \rho=0 Werte!
+        if coord_system=="path":
+            print(f"-- Entfernung von rho=0 aus den Daten ")
+            df_mme = model.model_cut_000(df_mme, "path")
+            df_original = model.model_cut_000(df_original, "path")
+
+        # Gewichte
+        df_weights = model.sigma_weights(df_mme, lambdaP=lambdaP, unit_cell_volume=unit_cell_volume)
+
+        rows = []
+        axis = ["px", "py", "pz"]
+        # verschachtelte Schleifen über alle Parameter
+        for omega, eta, temperature in product(*kubo_params):
+
+            # Berechnung der Inter und Intrabandbeiträge zur Leitfähigkeit pro k-Punkt
+            df_k = model.sigma_k_inter(omega, temperature, eta, df_weights, df_original, bandnumbers, unit_cell_volume, spin_degeneracy)   
+            df_k = model.sigma_k_intra(omega, temperature, eta, df_k, df_original, bandnumbers, unit_cell_volume, spin_degeneracy)
+
+            ## Leitfähigkeit pro Gitter
+            sigma_inter, sigma_intra = model.sigma(df_k)
+            
+            ## Speichern der Leitfähigkeit in abhängigkeit der äußeren Parameter in einem DataFrame
+            row = {"omega": omega, "eta": eta, "T": temperature}
+            tensors = {"sigma_inter": sigma_inter, "sigma_intra": sigma_intra}
+            for name, tensor in tensors.items():
+                for i, a1 in enumerate(axis):
+                    for j, a2 in enumerate(axis):
+                        val = tensor[i, j]
+                        row[f"{name}_{a1}{a2}_real"] = np.real(val)
+                        row[f"{name}_{a1}{a2}_imag"] = np.imag(val)
+            rows.append(row)
+        df_sigma = pd.DataFrame(rows)
+        return df_sigma
+    
     # ###################################################################################
     # Hauptteil
     # ###################################################################################
-    print()
-    print(f"Hauptpfad der Berechnung:\n main_directory={config.main_directory}")
-    print()
-    
+    print(f"\nHauptpfad der Berechnung:\n main_directory={config.main_directory}\n")
+      
     # Umrechnung der Parameter n und p in arrays und strings
-    n, n_str = model.change_parameter_pn(cfg.n)
-    p, p_str = model.change_parameter_pn(cfg.p)
+
+    n, n_str = model.change_parameter_pn(n_cfg)
+    p, p_str = model.change_parameter_pn(p_cfg)
 
     # -----------------------------------------------------------------------------------
     # Berechnung des Gitters
     # -----------------------------------------------------------------------------------
-    k_grid, k_grid_center, coords, t_grid, v_grid, dV_list = make_grid(p, n, cfg.grid_type, rotation, cfg.plot_grid)
 
-    #print(np.shape(k_grid_center))
-    #print(len(k_grid_center[:, 0]))
-    #print(np.shape(coords))
+    k_grid, k_grid_center, coords, t_grid, v_grid, dV_list = make_grid(p, n)
+
     # -----------------------------------------------------------------------------------
     # Berechnung durch Quantum Espresso
     # -----------------------------------------------------------------------------------
-    if cfg.calc_dft:
+    if calc_dft:
         print("scf und nscf-Berechnungen durch Quantum Espresso")
-        model.model_calc(coords, p_str, n_str, cfg.datlabel, enable_logging=True)
+        model.model_calc(coords, p_str, n_str, datlabel, enable_logging=True)
         print("Alle scf und nscf-Berechnungen abgeschlossen!")
         print()
     
-    if cfg.calc_mme:
+    if calc_mme:
         print("Berechnung der Matrix-Elemente")
-        model.calc_mme(p_str, n_str, cfg.datlabel, enable_logging=True)
+        model.calc_mme(p_str, n_str, datlabel, enable_logging=True)
         print("Alle Berechnungen der Matrix-Elemente abgeschlossen!")
         print()
 
     # -----------------------------------------------------------------------------------
     # Analyse und Anpassung
     # -----------------------------------------------------------------------------------
-    if cfg.analysis:
-        df = make_analysis_energy(p, p_str, n_str, k_grid_center, t_grid, v_grid, dV_list, cfg.coord_system, cfg.grid_type, coord_basis, cfg.pca, cfg.find_intersection)
-        df_mme = make_analysis_mme(p_str, n_str)
-        df = make_merge_and_cut(df, df_mme, cfg.coord_system, cfg.cut_df_for_fit, cfg.no_000, cfg.mme_statistics)
+    if analysis:
+
+        no_000 = get_cfg("no_000", False)
+        cut_df_for_fit = get_cfg("cut_df_for_fit", False)
+        pca = get_cfg("pca", False)
+        mme_statistics = get_cfg("mme_statistics", False)
+        find_intersection = get_cfg("find_intersection", False)
+        bandnumbers = get_cfg("bandnumbers", required=True)
+        
+        df = make_analysis_energy(p, p_str, n_str, k_grid_center, t_grid, v_grid, dV_list, bandnumbers, pca, find_intersection)
+        df_mme = make_analysis_mme(p_str, n_str, bandnumbers)
+        df = make_merge_and_cut(df, p_str, n_str, df_mme, coord_system, cut_df_for_fit, no_000, mme_statistics)
 
     # -----------------------------------------------------------------------------------
     # Laden der pandas-Dataframes
     # -----------------------------------------------------------------------------------
-    if cfg.load_csv:
+    if load_csv:
         print("Laden der Pandas Dataframes")
-        df = model.model_load_df(p_str, n_str, cfg.datlabel, "df", modeltype)
+        df = model.model_load_df(p_str, n_str, datlabel, "df", modeltype)
         #print(df)
 
-        path_p_avg = config.path_p_avg_copy(cfg.datlabel, p_str, n_str)
+        path_p_avg = config.path_p_avg_copy(datlabel, p_str, n_str)
         if os.path.exists(path_p_avg):
-            df_mme = model.model_load_df(p_str, n_str, cfg.datlabel, "df_mme", modeltype)
-            #print(df_mme)
+            df_mme = model.model_load_df(p_str, n_str, datlabel, "df_mme", modeltype)
         else:
             print("Es liegt kein Dataframe mit den Matrixelementen vor!")
         print()
@@ -397,21 +469,53 @@ def run(cfg):
     # -----------------------------------------------------------------------------------
     # Modellierung
     # -----------------------------------------------------------------------------------
-    if cfg.calc_model:
+    if calc_model:
+
+        if df is None: 
+                    raise ValueError("Weder 'analysis' noch 'load_csv' ist aktiv – es liegt kein DataFrame 'df' vor!")
+
+        modeltype = get_cfg("modeltype", required=True)
+        symmetry = get_cfg("symmetry", 1)
+        energy_model = get_cfg("energy_model", required=True)
+
+        p_order_list = get_cfg("p_order_list", [0])
+        f_order_list = get_cfg("f_order_list", [0])
+        l_order_list = get_cfg("l_order_list", [0])
+        k_order_list = get_cfg("k_order_list", [0])
+        p1_order_list = get_cfg("p1_order_list", [0])
+        p2_order_list = get_cfg("p2_order_list", [0])
+        p3_order_list = get_cfg("p3_order_list", [0])
+
+        no_a0 = get_cfg("no_a0", False)
+        max_coeffs = get_cfg("max_coeffs", 3000)
+        a0_correction = get_cfg("a0_correction", False)
+        ridgeCV = get_cfg("ridgeCV", False)
+        ridge_alphas = get_cfg("ridge_alphas", np.logspace(-6, 2, 9))
+        col_weighting = get_cfg("col_weighting", True)
+        save_errors = get_cfg("save_errors", False)
+
+        cut_value_diff = get_cfg("cut_value_diff", None)
+        cut_value_bands = get_cfg("cut_value_bands", None)
+        
         print("Modellierung")
-        print(f"- Modeltyp: {modeltype} für Achse: {cfg.energy}")
-        print(f"- maximale Anzahl Koeffizienten: {cfg.max_coeffs}")
-        print(f"- Definition des THz-aktiven Bereich: diff<{cfg.cut_value_diff}, E0>-{cfg.cut_value_bands}, E1<{cfg.cut_value_bands}")
+        print(f"- Modeltyp: {modeltype} für Achse: {energy_model}")
+        print(f"- maximale Anzahl an Koeffizienten: {max_coeffs}")
+        if (cut_value_diff is None) or (cut_value_bands is None):
+            print("- Die Parameter 'cut_value_diff', 'cut_value_bands' und 'complete_cut' zur Definition des THz-aktiven Bereichs sind nicht definiert: keine Auswertung der Fehler in diesem Bereich!")
+        else:
+            print(f"- Definition des THz-aktiven Bereichs: diff<{cut_value_diff}, E0>-{cut_value_bands}, E1<{cut_value_bands}")
+
+        orders_lists = [p_order_list, f_order_list, l_order_list, k_order_list, p1_order_list, p2_order_list, p3_order_list]
+
+        params_model = [max_coeffs, no_a0, symmetry, ridgeCV, ridge_alphas, col_weighting, a0_correction, cut_value_diff, cut_value_bands]
 
         rows = []
         rows_thz = []
-        orders_lists = [cfg.p_order_list, cfg.f_order_list, cfg.l_order_list, cfg.k_order_list, cfg.p1_order_list, cfg.p2_order_list, cfg.p3_order_list]
-
         # verschachtelte Schleifen über alle Ordnungen
         for p_order, f_order, l_order, k_order, p1_order, p2_order, p3_order in product(*orders_lists):
             orders = (p_order, f_order, l_order, k_order, p1_order, p2_order, p3_order)
             print(f"-- Ordnung = {orders}")
-            err, err_thz = make_model(p_str, n_str, df, orders, cfg.a0_correction)
+            err, err_thz = make_model(p_str, n_str, df, orders, energy_model, params_model)
             rows.append({
                 "p_order": p_order,
                 "f_order": f_order,
@@ -420,59 +524,73 @@ def run(cfg):
                 "p1_order": p1_order,
                 "p2_order": p2_order,
                 "p3_order": p3_order,
-                f"error_{cfg.energy}": err,
+                f"error_{energy_model}": err,
             })
-            rows_thz.append({
-                "p_order": p_order,
-                "f_order": f_order,
-                "l_order": l_order,
-                "k_order": k_order,
-                "p1_order": p1_order,
-                "p2_order": p2_order,
-                "p3_order": p3_order,
-                f"error_{cfg.energy}": err_thz,
-            })
+            if err_thz is not None:
+                rows_thz.append({
+                    "p_order": p_order,
+                    "f_order": f_order,
+                    "l_order": l_order,
+                    "k_order": k_order,
+                    "p1_order": p1_order,
+                    "p2_order": p2_order,
+                    "p3_order": p3_order,
+                    f"error_{energy_model}": err_thz,
+                })
 
-        # Erstelle pandas Dataframes
-        df_errors = pd.DataFrame(rows)
-        df_errors_thz = pd.DataFrame(rows_thz)
-
-        # Hinzufügen der Anzahl der Koeffizienten
+        # Anzahl der Koeffizienten
         len_coeffs = []
         for p_order, f_order, l_order, k_order, p1_order, p2_order, p3_order in product(*orders_lists):
             orders = (p_order, f_order, l_order, k_order, p1_order, p2_order, p3_order)
             A = model.load_model(modeltype, orders, [1], [1], [1], symmetry=symmetry, no_a0=no_a0, a_coeffs=a_coeffs, b_coeffs=b_coeffs)
             len_coeffs.append(np.shape(A)[1])
 
+        # Erstelle pandas Dataframes
+        df_errors = pd.DataFrame(rows)
         df_errors["len_coeffs"] = len_coeffs
-        df_errors_thz["len_coeffs"] = len_coeffs
+        # Minima der Maximalfehler der Dataframes
+        min_error = np.nanmin(np.array(df_errors[f"error_{energy_model}"]))
+        print("Fehler an den Datenpunkten. Warnung: Die Fehler zwischen den Datenpunkten können größer sein!")
+        print(f"Bester maximaler Fehler [eV]:\n{min_error:.4e}")
+        if rows_thz:
+            df_errors_thz = pd.DataFrame(rows_thz)
+            df_errors_thz["len_coeffs"] = len_coeffs
+            min_error_thz = np.nanmin(np.array(df_errors_thz[f"error_{energy_model}"]))
+            print(f"Bester maximaler Fehler im THz-Bereich [eV]:\n{min_error_thz:.4e}")   
+        else:
+            df_errors_thz = None
 
         # -------------------------------------------------------------------------------
         # Speichern der Fehler als csv-Datei und Berechnung der Minima
         # -------------------------------------------------------------------------------
 
-        if cfg.save_errors:
-            model.model_save_csv(df_errors, p_str, n_str, cfg.datlabel, f"errors_{cfg.energy}", modeltype)
-            model.model_save_csv(df_errors_thz, p_str, n_str, cfg.datlabel, f"errors_thz_{cfg.energy}", modeltype)
-
-        # Minima der Maximalfehler der Dataframes
-        min_error = np.min(np.array(df_errors[f"error_{cfg.energy}"]))
-        min_error_thz = np.min(np.array(df_errors_thz[f"error_{cfg.energy}"]))
-        print("Fehler an den Datenpunkten. Warnung: Die Fehler zwischen den Datenpunkten können größer sein!")
-        print(f"Bester maximaler Fehler [eV]:\n{min_error:.4e}")
-        print(f"Bester maximaler Fehler im THz-Bereich [eV]:\n{min_error_thz:.4e}")      
-
-    #diff_max = np.max(df["diff"])
-    #print(f"Maximale Bandendergie im Dataframe; {diff_max}")
-
+        if save_errors:
+            model.model_save_csv(df_errors, p_str, n_str, datlabel, f"errors_{energy_model}", modeltype)
+            if df_errors_thz is not None:
+                model.model_save_csv(df_errors_thz, p_str, n_str, datlabel, f"errors_thz_{energy_model}", modeltype)
+  
     # -----------------------------------------------------------------------------------
     # Berechnungen zur Kubo-Greenwood-Formel
     # -----------------------------------------------------------------------------------
-    if cfg.calc_kubo:
-        print(f"Berechnungen zur Kubo-Greenwood-Formel für: V_cell={cfg.unit_cell_volume}, epsilon_r={cfg.epsilon_r}, lambdaP={cfg.lambdaP}")
+    if calc_kubo:
+
+        if (df_mme is None): 
+            raise ValueError("Weder 'analysis' noch 'load_csv' ist aktiv – es liegt kein DataFrames 'df_mme' vor!")
+        # Energie-Daten in Hartree
+        df_original = model.model_load_df(p_str, n_str, datlabel, "df_original", modeltype) 
+
+        bandnumbers = get_cfg("bandnumbers", required=True)
+        lambdaP = get_cfg("lambdaP", required=True)
+        spin_degeneracy = get_cfg("spin_degeneracy", 2)
+        unit_cell_volume = get_cfg("unit_cell_volume", required=True)
+        omega_list = get_cfg("omega_list", required=True)
+        eta_list = get_cfg("eta_list", required=True)
+        t_list = get_cfg("t_list", required=True)
+
+        print(f"Berechnungen zur Kubo-Greenwood-Formel an jedem k-Punkt für: V_cell={unit_cell_volume}, lambdaP={lambdaP}")
         
         print(f"-- Berechnung der Leitfähigkeit")
-        kubo_params = [cfg.omega_list, cfg.eta_list, cfg.t_list]
-        df_sigma = make_kubo(df, kubo_params)
+        kubo_params = [omega_list, eta_list, t_list]
+        df_sigma = make_kubo(df_mme, df_original, kubo_params, spin_degeneracy, bandnumbers, unit_cell_volume, lambdaP)
         # Dataframe als csv-Datei speichern
-        model.model_save_csv(df_sigma, p_str, n_str, cfg.datlabel, "df_sigma", modeltype)
+        model.model_save_csv(df_sigma, p_str, n_str, datlabel, "df_sigma", modeltype)

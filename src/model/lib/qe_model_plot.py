@@ -11,12 +11,15 @@ from lib.qe_model_calc import load_model
 from lib.qe_model_calc import load_path
 from lib.plot_config import FIGWIDTH, HFACTOR, SCATTER_CONFIG, BBOX, DATEIENNAME, SHOW, SAVE, TITEL
 
+"""
+Note on type hints (list): In function signatures and descriptions, (list) is historically used as a general label for various container like or table like data. Depending on the function, this may be a list, nested lists, tuple, np.ndarray, or pandas.DataFrame. Please follow the examples and default values in the code.
+"""
 
 # --------------------------------------------------------------------------------------
 # Filterung des Dataframes
 # --------------------------------------------------------------------------------------
 
-def filter_df(df, col=None, values=None, min_value=None, max_value=None, atol=1e-8):
+def filter_df(df, col, values=None, min_value=None, max_value=None, atol=1e-8):
     """
     Zeilenfilter mit optionaler Wertliste und/oder Wertebereich.
     - values: Liste von Zielwerten (mit Toleranz verglichen)
@@ -922,7 +925,7 @@ def model_kubo_2D(axis1: str,
     Args:
         axis1:          Spaltenname für die X-Achse (z. B. 'omega')
         df:             DataFrame mit Spalten ['omega', 'eta', 'T', y_axis]
-        y_axis:         Spaltenname für die Y-Achse (z. B. 'sigma_xx')
+        z_axis:         Spaltenname für die Y-Achse (z. B. 'sigma_xx')
         fixed_axis:     Spaltenname der festzuhaltenden Größe (z. B. 'eta')
         fixed_value:    Fester Wert für fixed_axis (z. B. 242000000000.0)
         line_axis:      Optionaler Spaltenname für Kurvenschar (z. B. 'T'). 

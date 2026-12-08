@@ -9,6 +9,10 @@ from BoltzTraP2 import bandlib as BL
 # --------------------------------------------------------------------------------------
 import lib.config as config
 
+"""
+Note on type hints (list): In function signatures and descriptions, (list) is historically used as a general label for various container like or table like data. Depending on the function, this may be a list, tuple, or np.ndarray. Please follow the examples and default values in the code.
+"""
+
 # --------------------------------------------------------------------------------------
 # Interpolation durch BoltzTrap2
 # --------------------------------------------------------------------------------------

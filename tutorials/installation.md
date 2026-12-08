@@ -1,8 +1,8 @@
 # Installation Instructions for Quantum Espresso
 
-* The Quantum Espresso program is required to calculate the band energies. Version 7.6 was tested.
+* The Quantum Espresso program is required to calculate the band energies and the momentum matrix elements. Version 7.6 was tested.
   During the installation parallel processing with multiple processors is activated.
-  For the installation I used the following commands/steps in Linux Mint Cinnamon:
+  For the installation I used the following steps in Linux Mint Cinnamon:
 
 ```
 sudo apt update && sudo apt upgrade
@@ -24,7 +24,7 @@ sudo apt install --no-install-recommends \
     libscalapack-openmpi-dev \
     libelpa19
 ```
-* nvfortran-Compiler from the NVIDIA HPC SDK, v.21.7 or later:
+* install nvfortran-Compiler from the NVIDIA HPC SDK, v.21.7 or later:
   * https://developer.nvidia.com/hpc-sdk
 * cmake:
 ```
@@ -53,16 +53,17 @@ cd q-e-qe-7.6/
 ```
 ./configure
 ```
-* compiling with <n> cores on my pc
-  * you can find the number of cores <n> with `nproc`
+* compiling with `<n>` cores on my pc
+  * you can find the number of cores `<n>` with `nproc`
 ```
  make pwall -j<n>
 ```
-* navigate to the bin folder and get the path using `pwd`
-* go back to the home folder using cd, then: (replace <path> with your path)
+* navigate to the bin folder and get the path `<path>` using `pwd`
+* go back to the home folder using cd, then: 
 ```
 echo 'export PATH="<path>:$PATH"' >> ~/.bashrc
 ```
+(replace `<path>` with your path)
 * restart the terminal
 * the .x files of Quantum Espresso can now be accessed quickly:
 ```
@@ -110,16 +111,15 @@ conda install conda-forge::scikit-learn
 conda install anaconda::scipy
 ```
 If I've forgotten anything here, an error message will appear when running the code. Then simply load the required module in the same way.
-* I use Visual Studio Code, but another editor can also be used.
-* download Visual Studio Code and install it: https://code.visualstudio.com/
-* in Visual Studio Code, activate Anaconda as the Python environment:
+* I use Visual Studio Code, but another editor can also be used.Download Visual Studio Code and install it: https://code.visualstudio.com/
+* In Visual Studio Code, activate Anaconda as the Python environment:
 ```
-strg+shift+P -> Python: Select Interpreter -> conda-Umgebung (myenv)
+strg+shift+P -> Python: Select Interpreter -> conda-environment (myenv)
 ```
 
 ## Fix for BoltzTraP2
 
-* When plotting the Fermi surface using terminal commands with BoltzTraP2, an error message appears when varying the chemical potential. This can be fixed with a small modification to the file <fermisurface.py>:
+* When plotting the Fermi surface using terminal commands with BoltzTraP2, an error message appears when varying the chemical potential. This can be fixed with a small modification of the file `fermisurface.py`:
 * change the following in line 433:
 ```
 a.SetVisibility(visible) -> a.SetVisibility(int(visible))
@@ -127,6 +127,7 @@ a.SetVisibility(visible) -> a.SetVisibility(int(visible))
 
 ## Installing the dft2kp patch (https://gitlab.com/dft2kp/dft2kp):
 
+* To calculate all momentum matrix elements of a grid, the dft2kp patch is required. 
 * Download the patch for your QE version:
   https://gitlab.com/dft2kp/dft2kp/-/tree/main/patch
 * Copy the patch from dft2kp to the QE folder:
@@ -144,7 +145,7 @@ source venv/bin/activate
 ```
 pip install git+https://gitlab.com/dft2kp/dft2kp.git
 ```
-* Then, in the Python environment within the QE folder, execute the following commands:
+* Then, execute the following commands in the Python environment within the QE folder:
 ```
 git init
 git add
@@ -152,13 +153,13 @@ git commit -m "Initial QE commit
 git apply patch/qe2kp-7.6.patch
 ```
 * Restart the Terminal
-* Recompile QE, where 12 is the number of cores
+* Recompile QE, where `<n>` is the number of cores
 ```
-make pwall -j12
+make pwall -j<n>
 ```
 
 ## Changes after the dft2ko patch:
-* The QE XML files uses scientific notation (e.g., 3.383630720470000E-001).
+* The Quantum ESPRESSO XML files uses scientific notation (e.g., 3.383630720470000E-001).
   With this change, the k-Points for the momentum matrix elements (`p_avg.dat`) is specified in the same format and with maximum precision.
   This allows the MME to be assigned to the calculated energies.
 
@@ -172,7 +173,15 @@ make pwall -j12
 ```
         WRITE (iunout, '(10x,3f10.8,i7)') xk(1,ik),xk(2,ik),xk(3,ik), &
 ```
-* Recompile QE, where 12 is the number of cores
+* Recompile QE, where `<n>` is the number of cores
 ```
-make pwall -j12
+make pwall -j<n>
 ```
+# Download of my code package
+
+* Open the terminal in the desired folder, then download my package via:
+```
+git clone https://github.com/LutherChris/Masterarbeit-NiTi-Code
+```
+* Open the folder in Visual Studio Code and enable the anaconda environment `myenv
+`

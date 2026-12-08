@@ -15,6 +15,9 @@ from BoltzTraP2 import units
 import lib.config as config
 from lib.plot_config import FIGWIDTH, HFACTOR, BBOX, DATEIENNAME, SHOW, SAVE
 
+"""
+Note on type hints (list): In function signatures and descriptions, (list) is historically used as a general label for various container like or table like data. Depending on the function, this may be a list, nested lists, tuple, np.ndarray, or pandas.DataFrame. Please follow the examples and default values in the code.
+"""
 
 # ######################################################################################
 # Definition der Pfade

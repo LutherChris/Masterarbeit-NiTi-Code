@@ -23,7 +23,7 @@ num_pool = 3
   * start:  $R\vec{u}+\vec{v}$
   * end:    $R\vec{u}+\vec{v}+r(\hat{M}(\vec{u},\phi)\cdot\vec{a}$
   * The vector $\vec{u}$ serves as a normalized origin vector along a line in the Brillouin zone. 
-    The displacement vector v serves a generalizing function, forming the connecting line between $R\vec{u}$ and the starting point of the paths.
+    The displacement vector $\vec{v}$ serves a generalizing function, forming the connecting line between $R\vec{u}$ and the starting point of the paths.
   * The value $r$ determines the length of the paths.
     The matrix-vector product $\hat{M}\cdot\vec{a}$ defines the unit vector pointing toward the path's end point. 
     The 3x3 matrix $\vec{M}$ is a rotation matrix that rotates the vector $\vec{a}$ around the normalized origin vector $\vec{u}$ by an angle of $\phi$. 
@@ -52,10 +52,11 @@ maxangle = 360
   The parameter `R_list` defines various R-values ​​for the calculations; for each value in this list, all paths within the plane are subsequently calculated.
 
 ### Calculation phase
+
 ```
-plot_coords = False
-calc = False
 datlabel = "point1"
+plot_coords = True
+calc = True
 ```
 * To plot all paths prior to calculation, the main parameter `plot_coords=True` must be set.
   The calculation is initiated by setting the parameter `calc=True`.
@@ -98,7 +99,7 @@ The calculation proceeds in the following steps:
 
 ### Analysis phase
 ```
-analysis = False
+analysis = True
 bandnumbers = [14,15] # Attention: Counting starts at 0
 ```
 * After the calculation, `calc=False` can be set and the analysis block is activated by setting `analysis=True`.
@@ -149,4 +150,4 @@ The following sections enable the generation of various plots:
 - Plot of the minima of all paths as a function of R; all local minima in the plane are plotted for each R
 - Plot of the band difference or the bands as a function of R and phi, displayed as 3D surfaces
 
-Some plots have configuration options that, along with all other variables, are listed and described in the tabular overview `parameters/parameters_of_thz/parameters_thz.md`.
+Some plots have configuration options that, along with all other variables, are listed and described in the tabular overview `parameters_thz.md`.

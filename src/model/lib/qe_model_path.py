@@ -6,6 +6,10 @@ import lib.qe_model_pathmodels as pathmodels
 import lib.qe_model_plot as plot
 from lib.plot_config import FIGWIDTH, HFACTOR, SCATTER_CONFIG, BBOX, DATEIENNAME, SHOW, SAVE, TITEL
 
+"""
+Note on type hints (list): In function signatures and descriptions, (list) is historically used as a general label for various container like or table like data. Depending on the function, this may be a list, nested lists, tuple, np.ndarray, or pandas.DataFrame. Please follow the examples and default values in the code.
+"""
+
 # ######################################################################################
 # Definition des Gitters
 # ######################################################################################

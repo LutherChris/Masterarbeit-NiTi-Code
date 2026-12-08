@@ -13,33 +13,51 @@ def run(cfg):
     # Laden der Plot-Einstellungen aus plot_config.py
     plt.rcParams.update(PLOT_SETTINGS)
 
+    def get_cfg(parameter, default=None, required=False):
+        if hasattr(cfg, parameter):
+            return getattr(cfg, parameter)
+        if required:
+            raise ValueError(f"Pflicht-Parameter '{parameter}' fehlt in der Konfiguration!")
+        print(f"Optionaler Parameter '{parameter}' fehlt: Setze Standard: {default}")
+        return default
+
     # ###################################################################################
-    # Standard-Parameter, wenn nicht vorhanden
-    load_coeffs_from_path = cfg.load_coeffs_from_path if hasattr(cfg, "load_coeffs_from_path") else (print("Achtung: 'load_coeffs_from_path' fehlt - setze Standard: False"), False)[1]
-    save_dataframe = cfg.save_dataframe if hasattr(cfg, "save_dataframe") else (print("Achtung: 'save_dataframe' fehlt - setze Standard: False"), False)[1]
-    plot_2Dplots = cfg.plot_2Dplots if hasattr(cfg, "plot_2Dplots") else (print("Achtung: 'plot_2Dplots' fehlt - setze Standard: False"), False)[1]
-    plot_4Dplots = cfg.plot_4Dplots if hasattr(cfg, "plot_4Dplots") else (print("Achtung: 'plot_4Dplots' fehlt - setze Standard: False"), False)[1]
 
-    modeltype = cfg.modeltype if hasattr(cfg, "modeltype") else (print("Achtung: 'modeltype' fehlt - setze Standard: 'out-Dateien'"), "out-Dateien")[1]
+    # Parameter zur Gitterdefinition
+    axis_1 = get_cfg("axis_1", required=True)
+    axis_2 = get_cfg("axis_2", required=True)
+    axis_3 = get_cfg("axis_3", required=True)
+    a_coeffs = get_cfg("a_coeffs", None)
+    b_coeffs = get_cfg("b_coeffs", None)
+    modeltype_path = get_cfg("modeltype_path", None)
+    grid_type = get_cfg("grid_type", required=True)
 
-    a_coeffs = cfg.a_coeffs if hasattr(cfg, "a_coeffs") else (print("Achtung: 'a_coeffs' fehlt - noch keine Pfad-Berechnung? - setze: []"), None)[1]
-    b_coeffs = cfg.b_coeffs if hasattr(cfg, "b_coeffs") else (print("Achtung: 'b_coeffs' fehlt - noch keine Pfad-Berechnung? - setze: []"), None)[1]
-    modeltype_path = cfg.modeltype_path if hasattr(cfg, "modeltype_path") else (print("Achtung: 'modeltype_path' fehlt - noch keine Pfad-Berechnung? - setze: None"), None)[1]
+    # Parameter zur Berechnung der Modellenergien
+    modeltype = get_cfg("modeltype", required=True)
+    p_order = get_cfg("p_order", 0)
+    f_order = get_cfg("f_order", 0)
+    l_order = get_cfg("l_order", 0)
+    k_order = get_cfg("k_order", 0)
+    p1_order = get_cfg("p1_order", 0)
+    p2_order = get_cfg("p2_order", 0)
+    p3_order = get_cfg("p3_order", 0)
+    symmetry = get_cfg("symmetry", 1)
+    no_a0 = get_cfg("no_a0", False)
 
-    symmetry = cfg.symmetry if hasattr(cfg, "symmetry") else (print("Achtung: 'symmetry' fehlt - setze Standard: 1"), 1)[1]
-    no_a0 = cfg.no_a0 if hasattr(cfg, "no_a0") else (print("Achtung: 'no_a0' fehlt - setze Standard: False"), False)[1]
-
-
+    # Sonstige Parameter
+    load_coeffs_from_path = get_cfg("load_coeffs_from_path", False)
+    save_dataframe = get_cfg("save_dataframe", False)
+    plot_2Dplots = get_cfg("plot_2Dplots", False)
+    plot_4Dplots = get_cfg("plot_4Dplots", False)
 
     # ###################################################################################
 
     # -----------------------------------------------------------------------------------
     # Erstellung des Gitters
     # -----------------------------------------------------------------------------------
-    axis = [cfg.axis_1, cfg.axis_2, cfg.axis_3]
+    axis = [axis_1, axis_2, axis_3]
 
     # Definition des Gitters
-    grid_type = cfg.grid_type
     t_grid = None
     if grid_type == "regular":
         print("- regelmäßiges kartesisches Gitters")
@@ -50,15 +68,19 @@ def run(cfg):
         k_grid_center = use.cylindrical_grid(axis)
         coord_system = "xyz"
     elif grid_type == "path":
+        a_coeffs = get_cfg("a_coeffs", required=True)
+        b_coeffs = get_cfg("a_coeffs", required=True)
+        modeltype_path = get_cfg("modeltype_path", required=True)
         print("- regelmäßiges Polar-Gitter entlang des Pfades")
         k_grid_center, t_grid = use.path_grid(modeltype_path, axis, a_coeffs, b_coeffs)
         coord_system = "path"
     elif grid_type == "path_grid_2B":
+        a_coeffs = get_cfg("a_coeffs", required=True)
         print("- regelmäßiges Polar-Gitter entlang des Pfades (Punkt 2)")
         k_grid_center, t_grid = use.path_grid_2B(axis, a_coeffs)
         coord_system = "path"
     else:
-        raise ValueError(f"Folgende grid_type sind momentan möglich:\n regular\n cylindrical\n path")
+        raise ValueError(f"Folgende grid_type sind momentan möglich:\n regular\n cylindrical\n path\n path_grid_2B")
     
     # -----------------------------------------------------------------------------------
     # Berechnung der Modellenergien
@@ -66,20 +88,28 @@ def run(cfg):
     print(f"\nHauptpfad der Berechnung:\n main_directory={config.main_directory}\n")
     # Laden der Modell-Koeffizienten
     if load_coeffs_from_path:
-        print(f"Lade Koeffizienten aus Pfad:\n {cfg.path_coeffs}\n")
-        path_data = cfg.path_coeffs
-        with open(path_data, 'r') as txt_file:
+
+        path_coeffs = get_cfg("path_coeffs", required=True)
+
+        print(f"Lade Koeffizienten aus Pfad:\n {path_coeffs}\n")
+        with open(path_coeffs, 'r') as txt_file:
             lines = [float(line.rstrip('\n')) for line in txt_file]
         coeffs = np.array(lines)
     else:
-        n, n_str = model.change_parameter_pn(cfg.n)
-        p, p_str = model.change_parameter_pn(cfg.p)
-        print(f"Lade Koeffizienten aus zuvor berechnetem Gitter mit:\n p={p}\n n={n}\n datlabel={cfg.datlabel}\n energy={cfg.energy}\n modeltype={modeltype}\n")
-        coeffs = np.array(model.model_load_txt(p_str, n_str, cfg.datlabel, f"coeffs_{cfg.energy}", modeltype))
+
+        n_cfg = get_cfg("n", required=True)
+        p_cfg = get_cfg("p", required=True)
+        datlabel = get_cfg("datlabel", required=True)
+        energy = get_cfg("energy", required=True)
+
+        n, n_str = model.change_parameter_pn(n_cfg)
+        p, p_str = model.change_parameter_pn(p_cfg)
+        print(f"Lade Koeffizienten aus zuvor berechnetem Gitter mit:\n p={p}\n n={n}\n datlabel={datlabel}\n energy={energy}\n modeltype={modeltype}\n")
+        coeffs = np.array(model.model_load_txt(p_str, n_str, datlabel, f"coeffs_{energy}", modeltype))
 
 
     # Ordnungen des Modells
-    orders = (cfg.p_order, cfg.f_order, cfg.l_order, cfg.k_order, cfg.p1_order, cfg.p2_order, cfg.p3_order)
+    orders = (p_order, f_order, l_order, k_order, p1_order, p2_order, p3_order)
 
     # Berechnung der Modell-Energien
 
@@ -95,12 +125,23 @@ def run(cfg):
     # ######################################################################################
 
     if save_dataframe:
-        df = use.create_dataframe(cfg.k0, k_grid_center, t_grid, energy_model)
-        if cfg.path_save is not None:
-            print(f"Speichere Dataframe an folgendem Ort:\n{cfg.path_save}\n")
-            df.to_csv(cfg.path_save, index=False)
+
+        k0 = get_cfg("k0", required=True)
+        path_save = get_cfg("path_save", None)
+
+        df = use.create_dataframe(k0, k_grid_center, t_grid, energy_model)
+        if path_save is not None:
+            print(f"Speichere Dataframe an folgendem Ort:\n{path_save}\n")
+            df.to_csv(path_save, index=False)
         else:
-            model.model_save_csv(df, p_str, n_str, cfg.datlabel, "df_model", modeltype)
+
+            n_cfg = get_cfg("n", required=True)
+            p_cfg = get_cfg("p", required=True)
+            datlabel = get_cfg("datlabel", required=True)
+
+            n, n_str = model.change_parameter_pn(n_cfg)
+            p, p_str = model.change_parameter_pn(p_cfg)
+            model.model_save_csv(df, p_str, n_str, datlabel, "df_model", modeltype)
 
     # ###################################################################################
     # -----------------------------------------------------------------------------------
@@ -111,21 +152,28 @@ def run(cfg):
     # 2D - Sliderpolts
     # -----------------------------------------------------------------------------------
     if plot_2Dplots:
+
+        plot_axis = get_cfg("plot_axis", required=True)
+        plot_QE_grid = get_cfg("plot_QE_grid", False)
+
         # Auswahl der Koordinatenachsen
         if coord_system == "xyz":
-            axis = (k_grid_center[:, 0], k_grid_center[:, 1], k_grid_center[:, 2])
+            ax = (k_grid_center[:, 0], k_grid_center[:, 1], k_grid_center[:, 2])
         elif coord_system == "path":
-            axis = (t_grid[:, 0], t_grid[:, 1], t_grid[:, 2])
+            ax = (t_grid[:, 0], t_grid[:, 1], t_grid[:, 2])
         else:
             raise ValueError(f"coord_system={coord_system}; Falsches Koordinatensystem zur Modellierung. Verfügbar:\n xyz,\n path")
         
         # Vergleich mit QE-Gitter
-        if cfg.plot_QE_grid:
-            # Lade Dataframe des QE-Gitters
-            df_QE = pd.read_csv(cfg.path_QE)
-            use.model_2Dplots_xyz(cfg.plot_axis, cfg.energy, df_QE, modeltype, coeffs, cfg.nk_model, orders, True, symmetry, False, coord_system, no_a0, a_coeffs, b_coeffs)
+        if plot_QE_grid:
+
+            path_QE = get_cfg("path_QE", required=True)
+            nk_model = get_cfg("nk_model", required=True)
+
+            df_QE = pd.read_csv(path_QE)
+            use.model_2Dplots_xyz(plot_axis, energy, df_QE, modeltype, coeffs, nk_model, orders, True, symmetry, False, coord_system, no_a0, a_coeffs, b_coeffs)
         else:
-            use.model_2Dplots(cfg.plot_axis, axis, energy_model, coord_system)
+            use.model_2Dplots(plot_axis, ax, energy_model, coord_system)
         
     # -----------------------------------------------------------------------------------
     # 4D-Plots: Plot in 3D + Farbachse
