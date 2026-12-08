@@ -99,7 +99,9 @@ $$
 $$
 \sigma^{(\text{grid}), (TR)} := \sigma^{(\text{inter}), (TR)} + \sigma^{(\text{intra}), (TR)}
 $$
+
 If `drude_weight`  is not None:
+
 $$
 \sigma^{(\text{drude}), (TR)} := \sigma^{(\text{inter}), (TR)} + \frac{D}{\eta - i \omega}
 $$
@@ -109,7 +111,9 @@ $$
 $$
 \sigma^{(\text{perc}), (\text{grid}), (TR)} := 100 \cdot \frac{Re[\sigma^{(\text{inter}), (TR)}]}{Re[\sigma^{(\text{grid}), (TR)}]}
 $$
+
 If `drude_weight`  is not None:
+
 $$
 \sigma^{(\text{perc}), (\text{drude}), (TR)} := 100 \cdot \frac{Re[\sigma^{(\text{inter}), (TR)}]}{Re[\sigma^{(\text{drude}), (TR)}]}
 $$

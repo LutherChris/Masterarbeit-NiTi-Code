@@ -1,9 +1,9 @@
 # Macroscopic conductivity
 
-> Sources:\
-> P.B. Allen. Chapter 6 Electron Transport. Bd. 2. Contemporary Concepts of Conden-
-sed Matter Science. Elsevier, 2006, S. 165–218. url: https://www.sciencedirect.com/science/article/pii/S1572093406020063 
-> Gerd Czycholl. Theoretische Festkörperphysik Band 2. Springer Spektrum Berlin, Heidelberg, 2017. isbn: 978-3-662-53701-5. doi: https://doi.org/10.1007/978-3-662-53701-5.
+> Sources:
+> * P.B. Allen. Chapter 6 Electron Transport. Bd. 2. Contemporary Concepts of Conden-
+sed Matter Science. Elsevier, 2006, S. 165–218. url: https://www.sciencedirect.com/science/article/pii/S1572093406020063
+> * Gerd Czycholl. Theoretische Festkörperphysik Band 2. Springer Spektrum Berlin, Heidelberg, 2017. isbn: 978-3-662-53701-5. doi: https://doi.org/10.1007/978-3-662-53701-5.
 
 Initial formula (sources): 
 
