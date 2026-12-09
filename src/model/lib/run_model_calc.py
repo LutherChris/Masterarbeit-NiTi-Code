@@ -373,11 +373,12 @@ def run(cfg):
         # Entfernung der \rho=0 Werte!
         if coord_system=="path":
             print(f"-- Entfernung von rho=0 aus den Daten ")
-            df_mme = model.model_cut_000(df_mme, "path")
-            df_original = model.model_cut_000(df_original, "path")
+            df_merged = model.merge_df_dfmme(df_original, df_mme)
+            df_mme_cut = model.model_cut_000(df_merged, "path")
+            df_original_cut = model.model_cut_000(df_original, "path")
 
         # Gewichte
-        df_weights = model.sigma_weights(df_mme, lambdaP=lambdaP, unit_cell_volume=unit_cell_volume)
+        df_weights = model.sigma_weights(df_mme_cut, lambdaP=lambdaP, unit_cell_volume=unit_cell_volume)
 
         rows = []
         axis = ["px", "py", "pz"]
@@ -385,8 +386,8 @@ def run(cfg):
         for omega, eta, temperature in product(*kubo_params):
 
             # Berechnung der Inter und Intrabandbeiträge zur Leitfähigkeit pro k-Punkt
-            df_k = model.sigma_k_inter(omega, temperature, eta, df_weights, df_original, bandnumbers, unit_cell_volume, spin_degeneracy)   
-            df_k = model.sigma_k_intra(omega, temperature, eta, df_k, df_original, bandnumbers, unit_cell_volume, spin_degeneracy)
+            df_k = model.sigma_k_inter(omega, temperature, eta, df_weights, df_original_cut, bandnumbers, unit_cell_volume, spin_degeneracy)   
+            df_k = model.sigma_k_intra(omega, temperature, eta, df_k, df_original_cut, bandnumbers, unit_cell_volume, spin_degeneracy)
 
             ## Leitfähigkeit pro Gitter
             sigma_inter, sigma_intra = model.sigma(df_k)
