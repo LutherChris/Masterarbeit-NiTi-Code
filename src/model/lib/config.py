@@ -11,10 +11,11 @@ num_cores = 6
 num_pool = 3"""
 
 # Research:
+#prefix = "nitiB2_modelMME"
 prefix = "nitiB2_kuboB2"
 main_directory = "/home/chris/nitiB2_uspp"
-num_cores = 4
-num_pool = 2
+num_cores = 6
+num_pool = 3
 
 ####################################################################
 

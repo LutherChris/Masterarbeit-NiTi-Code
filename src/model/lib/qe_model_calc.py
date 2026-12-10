@@ -387,13 +387,13 @@ def cylindrical_grid(k0: list,
     dV_list = np.array(dV_list)
 
     print(f"----> Anzahl der k-Punkte: {len(k_grid)}")
-    print(f"----> mittlere Gitterabstände der letzten Iteration | Anzahl der Datenpunkte | kleinster Gitterabstand")
-    print(f"----> mittlerer Gitterabstand in t-Richtung: {np.mean(np.abs(np.diff(z_lin)))} | N_t={len(z_lin)} | {np.min(np.abs(np.diff(z_lin)))}")
-    print(f"----> mittlerer Gitterabstand in rho-Richtung: {np.mean(np.abs(np.diff(r_lin)))} | N_rho={len(r_lin)} | {np.min(np.abs(np.diff(r_lin)))}")
-    print(f"----> mittlerer Gitterabstand in phi-Richtung: {(180/np.pi)*np.mean(np.abs(np.diff(phi_lin)))}° | N_phi={len(phi_lin)} | {(180/np.pi)*np.min(np.abs(np.diff(phi_lin)))}°")
-    #print(f"----> Gitter in t-Richtung:\n{z_lin}")
-    #print(f"----> Gitter in rho-Richtung:\n{r_lin}")
-    #print(f"----> Gitter in phi-Richtung:\n{(180/np.pi)*phi_lin}")
+    print(f"----> mittlere Gitterabstände der letzen Iteration | Anzahl der Datenpunkte | kleinster Gitterabstand | größter Gitterabstand")
+    print(f"----> in t-Richtung: {np.mean(np.abs(np.diff(z_lin)))} | N_t={len(z_lin)} | {np.min(np.abs(np.diff(z_lin)))} | {np.max(np.abs(np.diff(z_lin)))}")
+    print(f"----> in rho-Richtung: {np.mean(np.abs(np.diff(r_lin)))} | N_rho={len(r_lin)} | {np.min(np.abs(np.diff(r_lin)))} | {np.max(np.abs(np.diff(r_lin)))}")
+    print(f"----> in phi-Richtung: {(180/np.pi)*np.mean(np.abs(np.diff(phi_lin)))}° | N_phi={len(phi_lin)} | {(180/np.pi)*np.min(np.abs(np.diff(phi_lin)))}° | {(180/np.pi)*np.max(np.abs(np.diff(phi_lin)))}°\n")
+    print(f"----> Gitter der letzen Iteration in t-Richtung:\n{z_lin}")
+    print(f"----> Gitter der letzen Iteration in rho-Richtung:\n{r_lin}")
+    print(f"----> Gitter der letzen Iteration in phi-Richtung:\n{(180/np.pi)*phi_lin}")
 
     coords = []
     for k in k_grid:
@@ -623,13 +623,27 @@ def path_grid(modeltype_path: str,
     dV_list = np.array(dV_list)
 
     print(f"----> Anzahl der k-Punkte: {len(k_grid)}")
-    print(f"----> mittlere Gitterabstände der letzen Iteration | Anzahl der Datenpunkte | kleinster Gitterabstand")
-    print(f"----> mittlerer Gitterabstand in t-Richtung: {np.mean(np.abs(np.diff(t_lin)))} | N_t={len(t_lin)} | {np.min(np.abs(np.diff(t_lin)))}")
-    print(f"----> mittlerer Gitterabstand in rho-Richtung: {np.mean(np.abs(np.diff(rho_lin)))} | N_rho={len(rho_lin)} | {np.min(np.abs(np.diff(rho_lin)))}")
-    print(f"----> mittlerer Gitterabstand in phi-Richtung: {(180/np.pi)*np.mean(np.abs(np.diff(phi_lin)))}° | N_phi={len(phi_lin)} | {(180/np.pi)*np.min(np.abs(np.diff(phi_lin)))}°")
-    #print(f"----> Gitter in t-Richtung:\n{t_lin}")
-    #print(f"----> Gitter in rho-Richtung:\n{rho_lin}")
-    #print(f"----> Gitter in phi-Richtung:\n{(180/np.pi)*phi_lin}")
+    print(f"----> mittlere Gitterabstände der letzen Iteration | Anzahl der Datenpunkte | kleinster Gitterabstand | größter Gitterabstand")
+    print(f"----> in t-Richtung: {np.mean(np.abs(np.diff(t_lin)))} | N_t={len(t_lin)} | {np.min(np.abs(np.diff(t_lin)))} | {np.max(np.abs(np.diff(t_lin)))}")
+    print(f"----> in rho-Richtung: {np.mean(np.abs(np.diff(rho_lin)))} | N_rho={len(rho_lin)} | {np.min(np.abs(np.diff(rho_lin)))} | {np.max(np.abs(np.diff(rho_lin)))}")
+    print(f"----> in phi-Richtung: {(180/np.pi)*np.mean(np.abs(np.diff(phi_lin)))}° | N_phi={len(phi_lin)} | {(180/np.pi)*np.min(np.abs(np.diff(phi_lin)))}°\n | {(180/np.pi)*np.max(np.abs(np.diff(phi_lin)))}°\n")
+    print(f"----> Gitter der letzen Iteration in t-Richtung:\n{t_lin}")
+    print(f"----> Gitter der letzen Iteration in rho-Richtung:\n{rho_lin}")
+    print(f"----> Gitter der letzen Iteration in phi-Richtung:\n{(180/np.pi)*phi_lin}")
+
+    # Spezielle Untersuchung (deaktiviert)
+    """print(f"\n {rho_lin/2}")
+    fig, ax = plt.subplots(figsize=(6, 1))
+    ax.plot(rho_lin, np.zeros_like(rho_lin), marker='o', markersize=2)
+    ax.yaxis.set_visible(False)
+    ax.margins(y=0.01)
+    ax.spines["top"].set_visible(False)
+    ax.spines["left"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.set_ylim(-0.01, 0.05)
+    plt.xlabel('$\\rho$')
+    plt.tight_layout()
+    plt.show()"""
     
     coords = []
     for k in k_grid:
@@ -718,13 +732,13 @@ def path_grid_semi_regular(modeltype_path:str,
     dV_list = np.array(dV_list)
 
     print(f"----> Anzahl der k-Punkte: {len(k_grid)}")
-    print(f"----> mittlere Gitterabstände der letzen Iteration | Anzahl der Datenpunkte")
-    print(f"----> mittlerer Gitterabstand in t-Richtung: {np.mean(np.abs(np.diff(t_lin)))} | N_t={len(t_lin)}")
-    print(f"----> mittlerer Gitterabstand in vN-Richtung: {np.mean(np.abs(np.diff(vN_lin)))} | N_vN={len(vN_lin)}")
-    print(f"----> mittlerer Gitterabstand in vB-Richtung: {np.mean(np.abs(np.diff(vB_lin)))} | N_vB={len(vB_lin)}")
-    #print(f"----> Gitter in t-Richtung:\n{t_lin}")
-    #print(f"----> Gitter in rho-Richtung:\n{vN_lin}")
-    #print(f"----> Gitter in phi-Richtung:\n{(180/np.pi)*vB_lin}")
+    print(f"----> mittlere Gitterabstände der letzen Iteration | Anzahl der Datenpunkte | kleinster Gitterabstand | größter Gitterabstand")
+    print(f"----> in t-Richtung: {np.mean(np.abs(np.diff(t_lin)))} | N_t={len(t_lin)} | {np.min(np.abs(np.diff(t_lin)))} | {np.max(np.abs(np.diff(t_lin)))}")
+    print(f"----> in vN-Richtung: {np.mean(np.abs(np.diff(vN_lin)))} | N_vN={len(vN_lin)} | {np.min(np.abs(np.diff(vN_lin)))} | {np.max(np.abs(np.diff(vN_lin)))}")
+    print(f"----> in vB-Richtung: {np.mean(np.abs(np.diff(vB_lin)))} | N_vB={len(vB_lin)} | {np.min(np.abs(np.diff(vB_lin)))} | {np.max(np.abs(np.diff(vB_lin)))}\n")
+    print(f"----> Gitter der letzen Iteration in t-Richtung:\n{t_lin}")
+    print(f"----> Gitter der letzen Iteration in vN-Richtung:\n{vN_lin}")
+    print(f"----> Gitter der letzen Iteration in vB-Richtung:\n{vB_lin}")
     
     coords = []
     for k in k_grid:
@@ -943,11 +957,15 @@ def path_grid_2B(k0: list,
     t_grid_center = np.vstack(t_grid_center)
     dV_list = np.array(dV_list)
 
-    print(f"----> mittlere Gitterabstände | Anzahl der Datenpunkte")
-    print(f"----> mittlerer Gitterabstand in t-Richtung: {np.mean(np.abs(np.diff(t_lin)))} | N_t={len(t_lin)}")
-    print(f"----> mittlerer Gitterabstand in rho-Richtung: {np.mean(np.abs(np.diff(rho_lin)))} | N_rho={len(rho_phi[1,:])}")
-    print(f"----> mittlerer Gitterabstand in phi-Richtung: {(180/np.pi)*np.mean(np.abs(np.diff(phi_lin)))}° | N_phi={len(phi_lin)}")
     print(f"----> Anzahl der k-Punkte: {len(k_grid)}")
+    print(f"----> mittlere Gitterabstände der letzen Iteration | Anzahl der Datenpunkte | kleinster Gitterabstand | größter Gitterabstand")
+    print(f"----> in t-Richtung: {np.mean(np.abs(np.diff(t_lin)))} | N_t={len(t_lin)} | {np.min(np.abs(np.diff(t_lin)))} | {np.max(np.abs(np.diff(t_lin)))}")
+    print(f"----> in rho-Richtung: {np.mean(np.abs(np.diff(rho_lin)))} | N_rho={len(rho_phi[1,:])} | {np.min(np.abs(np.diff(rho_lin)))} | {np.max(np.abs(np.diff(rho_lin)))}")
+    print(f"----> in phi-Richtung: {(180/np.pi)*np.mean(np.abs(np.diff(phi_lin)))}° | N_phi={len(phi_lin)} | {(180/np.pi)*np.min(np.abs(np.diff(phi_lin)))}° | {(180/np.pi)*np.max(np.abs(np.diff(phi_lin)))}°\n")
+    print(f"----> Gitter der letzen Iteration in t-Richtung:\n{t_lin}")
+    print(f"----> Gitter der letzen Iteration in rho-Richtung:\n{rho_lin}")
+    print(f"----> Gitter der letzen Iteration in phi-Richtung:\n{(180/np.pi)*phi_lin}")
+
 
     # Überprüfe, ob Pfad-Punkte im Gitter enthalten sind:
     def points_in_grid(k_grid_center, rB, tol=1e-9):
@@ -1184,6 +1202,7 @@ def plot_grid(grid: list,
     ax.set_xlim(-0.5, 0.5)
     ax.set_ylim(-0.5, 0.5)
     ax.set_zlim(-0.5, 0.5)
+    ax.view_init(elev=31, azim=144) # Punkt 1
 
     if TITEL:
         plt.title(f"{title}")
