@@ -917,20 +917,22 @@ def model_kubo_2D(axis1: str,
                   fixed_axis: str,
                   fixed_value: float,
                   line_axis: str = None,
-                  max_y: float = None):
+                  max_y: float = None,
+                  plot_optics_drude: bool = False):
     """
     - Plottet y_axis in Abhängigkeit von axis1 bei festem fixed_axis == fixed_value.
     - Optional werden für alle Werte von line_axis separate Kurven gezeichnet.
 
     Args:
-        axis1:          Spaltenname für die X-Achse (z. B. 'omega')
-        df:             DataFrame mit Spalten ['omega', 'eta', 'T', y_axis]
-        z_axis:         Spaltenname für die Y-Achse (z. B. 'sigma_xx')
-        fixed_axis:     Spaltenname der festzuhaltenden Größe (z. B. 'eta')
-        fixed_value:    Fester Wert für fixed_axis (z. B. 242000000000.0)
-        line_axis:      Optionaler Spaltenname für Kurvenschar (z. B. 'T'). 
-                        Falls None, wird ein einzelner Wert erwartet oder alle Punkte geplottet.
-        max_y:          Optionaler Maximalwert-Filter für y_axis
+        axis1:              Spaltenname für die X-Achse (z. B. 'omega')
+        df:                 DataFrame mit Spalten ['omega', 'eta', 'T', y_axis]
+        z_axis:             Spaltenname für die Y-Achse (z. B. 'sigma_xx')
+        fixed_axis:         Spaltenname der festzuhaltenden Größe (z. B. 'eta')
+        fixed_value:        Fester Wert für fixed_axis (z. B. 242000000000.0)
+        line_axis:          Optionaler Spaltenname für Kurvenschar (z. B. 'T'). 
+                            Falls None, wird ein einzelner Wert erwartet oder alle Punkte geplottet.
+        max_y:              ptionaler Maximalwert-Filter für y_axis
+        plot_optics_drude:  Anpassung des Titels, wenn der Interband-Anteil analytisch berechnet wurde.
     """
     # 1. Nach dem festen Wert filtern
     df_sub = df.loc[np.isclose(df[fixed_axis], fixed_value, rtol=1e-5)].copy()
@@ -969,7 +971,10 @@ def model_kubo_2D(axis1: str,
     plt.ticklabel_format(axis='both', style='sci', scilimits=(0, 0))
 
     if TITEL:
-        plt.title(f"{z_axis} über {axis1}\n({fixed_axis} = {fixed_value:g})")
+        if plot_optics_drude:
+            plt.title(rf"{z_axis} über {axis1} ($\sigma^{{drude}}$)" + f"\n({fixed_axis} = {fixed_value:g})")
+        else:
+            plt.title(rf"{z_axis} über {axis1} ($\sigma^{{grid}}$)" + f"\n({fixed_axis} = {fixed_value:g})")
     if SAVE:
         fname = f"{DATEIENNAME}_2D_{axis1}_{fixed_axis}_{fixed_value:g}"
         plt.savefig(f"{fname}.jpg", bbox_inches=BBOX)
@@ -987,18 +992,20 @@ def model_kubo_3D(axis1: str,
                   z_axis: str,
                   fixed_axis: str,
                   fixed_value: float,
-                  max_z: float=None):
+                  max_z: float=None,
+                  plot_optics_drude: bool = False):
     """
     - Plottet z_axis in Abhängigkeit von axis1 und axis2 bei festem fixed_axis == fixed_value.
     
     Args:
-        df:             DataFrame mit Spalten ['omega', 'eta', 'T', z_col]
-        axis1:          Spaltenname für die X-Achse (z. B. 'omega')
-        axis2:          Spaltenname für die Y-Achse (z. B. 'eta')
-        z_axis:         Spaltenname für die Z-Achse (z. B. 'sigma_xx')
-        fixed_axis:     Spaltenname der festzuhaltenden Größe (z. B. 'T')
-        fixed_value:    Fester Wert für fixed_axis (z. B. 10.0)
-        max_z:          Optionaler Maximalwert-Filter für z_col
+        df:                 DataFrame mit Spalten ['omega', 'eta', 'T', z_col]
+        axis1:              Spaltenname für die X-Achse (z. B. 'omega')
+        axis2:              Spaltenname für die Y-Achse (z. B. 'eta')
+        z_axis:             Spaltenname für die Z-Achse (z. B. 'sigma_xx')
+        fixed_axis:         Spaltenname der festzuhaltenden Größe (z. B. 'T')
+        fixed_value:        Fester Wert für fixed_axis (z. B. 10.0)
+        max_z:              Optionaler Maximalwert-Filter für z_col
+        plot_optics_drude:  Anpassung des Titels, wenn der Interband-Anteil analytisch berechnet wurde.
     """
     # Nach dem festen Wert der 3. Achse filtern
     df_sub = df.loc[np.isclose(df[fixed_axis], fixed_value, rtol=1e-5)].copy()
@@ -1026,7 +1033,10 @@ def model_kubo_3D(axis1: str,
     ax.set_zlabel(z_axis)
 
     if TITEL:
-        plt.title(f"{z_axis} für {axis1} x {axis2}")
+        if plot_optics_drude:
+            plt.title(rf"{z_axis} für {axis1} x {axis2} ($\sigma^{{drude}}$)")
+        else:
+            plt.title(rf"{z_axis} für {axis1} x {axis2} ($\sigma^{{grid}}$)")
     if SAVE:
         plt.savefig(f"{DATEIENNAME}.jpg", bbox_inches=BBOX)
         plt.savefig(f"{DATEIENNAME}.png", bbox_inches=BBOX)

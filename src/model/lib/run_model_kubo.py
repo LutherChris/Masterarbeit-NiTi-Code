@@ -106,6 +106,8 @@ def run(cfg):
             "omega": omega,
             "eta": eta,
             "T": temperature,
+            "sigma_inter_trace_real": np.real(sigma_inter_trace),
+            "sigma_inter_trace_imag": np.imag(sigma_inter_trace),
             "sigma_trace_real": np.real(sigma_trace_grid),
             "sigma_trace_imag": np.imag(sigma_trace_grid),
             "perc_inter": sigma_perc_grid,
@@ -133,6 +135,8 @@ def run(cfg):
                 "omega": omega,
                 "eta": eta,
                 "T": temperature,
+                "sigma_inter_trace_real": np.real(sigma_inter_trace),
+                "sigma_inter_trace_imag": np.imag(sigma_inter_trace),
                 "sigma_trace_real": np.real(sigma_trace_drude),
                 "sigma_trace_imag": np.imag(sigma_trace_drude),
                 "perc_inter": sigma_perc_drude,
@@ -170,16 +174,15 @@ def run(cfg):
         df_optics_grid = model.load_kubo_csv("df_optics_grid")
         df_sigma_ges = model.load_kubo_csv("df_sigma_ges")
         df_optics_drude = model.load_kubo_csv("df_optics_drude")
-        
             
         if kubo_2d:
             if plot_optics_drude:
-                plot.model_kubo_2D(axis1, df_optics_drude, z_axis, fixed_axis, fixed_value, axis2, max_z)
+                plot.model_kubo_2D(axis1, df_optics_drude, z_axis, fixed_axis, fixed_value, axis2, max_z, plot_optics_drude)
             else:
-                plot.model_kubo_2D(axis1, df_optics_grid, z_axis, fixed_axis, fixed_value, axis2, max_z)
+                plot.model_kubo_2D(axis1, df_optics_grid, z_axis, fixed_axis, fixed_value, axis2, max_z, plot_optics_drude)
 
         if kubo_3d:
             if plot_optics_drude:
-                plot.model_kubo_3D(axis1, axis2, df_optics_drude,  z_axis, fixed_axis, fixed_value, max_z)
+                plot.model_kubo_3D(axis1, axis2, df_optics_drude,  z_axis, fixed_axis, fixed_value, max_z, plot_optics_drude)
             else:
-                plot.model_kubo_3D(axis1, axis2, df_optics_grid,  z_axis, fixed_axis, fixed_value, max_z)
+                plot.model_kubo_3D(axis1, axis2, df_optics_grid,  z_axis, fixed_axis, fixed_value, max_z, plot_optics_drude)
