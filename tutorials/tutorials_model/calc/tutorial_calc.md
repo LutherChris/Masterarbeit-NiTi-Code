@@ -330,15 +330,15 @@ The files contain the following:
 
 ## Calculating parts of the Kubo-Greenwood-Formula (calc_kubo=True)
 
-* For each combination of the parameters in `omega_list`, `eta_list`, and `t_list`, the contributions to the Kubo formula is evaluated at each $\vec{k}$-point. The weights are calculated based on the volume elements of the grid using the Jacobi-Determinant.
+* For each combination of the parameters in `omega_list`, `eta_list`, and `t_list`, the contributions to the Kubo formula are evaluated at each $\vec{k}$-point. The weights are calculated based on the volume elements of the grid using the Jacobi-Determinant.
 * In the case of path grids, all data points with $\rho=0$ are removed before the calculation.
 * For more details see: `kubo/kubo_formalism.md`
 
-Calculated Formulas on each:
+Calculated formulas at each $\vec{k}$-point:
 
 $$
 \sigma^{\text{inter}}_{\alpha\beta}(\vec{k}, \omega, T, \eta) 
-= - s w_{\vec{k}} \cdot \frac{i e^2}{V \hbar a_0}
+= - s \cdot \frac{i e^2}{V \hbar a_0}
 \sum_{n \neq m} 
 \left( \frac{f_{n\vec{k}} -f_{m\vec{k}}}{\Delta_{nm}(\vec{k})} \right)
 \frac{P^{\alpha}_{nm}(\vec{k}) P^{\beta}_{mn}(\vec{k})}{\frac{\hbar(\omega+i\eta)}{(2R_{y})}+\Delta_{nm}(\vec{k})}
@@ -346,7 +346,7 @@ $$
 
 $$
 \sigma^{\text{intra}}_{\alpha\beta}(\vec{k}, \omega, T, \eta) 
-= s w_{\vec{k}} \cdot \frac{i e^2 \cdot (2 R_y)}{V \hbar^2 a_0 (\omega + i \eta) k_B T}
+= s \cdot \frac{i e^2 \cdot (2 R_y)}{V \hbar^2 a_0 (\omega + i \eta) k_B T}
 \sum_{n} 
 \left( f_{n\vec{k}} ( 1 -f_{n\vec{k}} ) \right)
 P^{\alpha}_{nn}(\vec{k}) P^{\beta}_{nn}(\vec{k})
@@ -375,20 +375,30 @@ V_{BZ} = \frac{(2\pi)^{3}}{V}
 $$
 
 $$
-\Delta V_{\vec{k}} = detJ \cdot \Delta t \Delta \rho \Delta \phi
+\Delta V_{\vec{k}} = \det J \cdot \Delta t \Delta \rho \Delta \phi
 $$
 
-* For each $\vec{k}$ point, the results are stored in a Pandas dataframe.
+* For each $\vec{k}$ point, the results are stored in a Pandas dataframe. 
+  This DataFrame is saved as `df_sigma_k.csv` in the directory `main_directory/prefix_out/suffix/modeltype/` if only a single parameter combination is defined via `omega_list`, `eta_list`, and `t_list`.
 * This Pandas dataframe is then used to calculate the contribution of the entire grid $(P)$ to the macroscopic conductivity. The following quantities are calculated:
 
 $$
-\sigma_{\alpha \beta}^{(P),\text{inter}} (\omega, T, \eta) =
-\sum_{\vec{k}\in\Omega^{(P)}} \sigma^{\text{intra}}_{\alpha\beta}(\vec{k}, \omega, T, \eta)
-$$
-$$
-\sigma_{\alpha \beta}^{(P),\text{intra}} (\omega, T, \eta) =
-\sum_{\vec{k}\in\Omega^{(P)}} \sigma^{\text{intra}}_{\alpha\beta}(\vec{k}, \omega, T, \eta)
+\sigma_{\alpha \beta}^{(P),\text{inter}} =
+\sum_{\vec{k}\in\Omega^{(P)}} w_{\vec{k}} \cdot \sigma^{\text{inter}}_{\alpha\beta}
 $$
 
-* These values ​​are transferred to a Pandas DataFrame and then saved as a CSV document `df_sigma` in the folder `main_directory/prefix_out/suffix/modeltype/`.
+$$
+\sigma_{\alpha \beta}^{(P),\text{intra}} =
+\sum_{\vec{k}\in\Omega^{(P)}} w_{\vec{k}} \cdot \sigma^{\text{intra}}_{\alpha\beta}
+$$
+
+$$
+\sigma^{(\text{TR}),\text{inter}} := \frac{\sigma_{xx}^{(P),\text{inter}}+\sigma_{yy}^{(P),\text{inter}}+\sigma_{zz}^{(P),\text{inter}}}{3}
+$$
+
+$$
+\sigma^{(\text{TR}),\text{intra}} := \frac{\sigma_{xx}^{(P),\text{intra}}+\sigma_{yy}^{(P),\text{intra}}+\sigma_{zz}^{(P),\text{intra}}}{3}
+$$
+
+* These values ​​are transferred to a Pandas DataFrame and then saved as a CSV document `df_sigma.csv` in the folder `main_directory/prefix_out/suffix/modeltype/`.
 

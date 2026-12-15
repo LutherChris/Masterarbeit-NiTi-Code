@@ -34,6 +34,7 @@ epsilon_r=0
 
 calc_kubo_macro = False
 drude_weight = None
+calc_with_summed_sigma_tensor = False
 
 # ===============================================================================
 

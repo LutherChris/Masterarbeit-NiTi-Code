@@ -63,32 +63,49 @@ $$
 * These formulas are not applied to the conductivity tensor itself, but to its trace divided by 3 (isotropic average):
 
 $$
-\sigma^{(\text{Tr})} := \frac{\sigma_{xx}+\sigma_{yy}+\sigma_{zz}}{3}
+\sigma^{(\text{TR})} := \frac{\sigma_{xx}+\sigma_{yy}+\sigma_{zz}}{3}
 $$
 
 ```
 calc_kubo_macro = True
 drude_weight = None
+calc_with_summed_sigma_tensor = False
 ```
 * If the main parameter `calc_kubo_macro` is `True`, the following steps are performed:
 * (1.) The data frames of the grids $(P_1, P_2, P_3)$ are loaded. A consistency check is then performed to verify that the columns of the combinations of `omega_list`, `eta_list`, and `t_list` are identical. Finally, the contributions to the conductivity are summed column by column.
+* (2.) Depending on the parameter `calc_with_summed_sigma_tensor`, the isotropic average (trace divided by 3) is obtained in one of two ways:
+  * If `calc_with_summed_sigma_tensor=True`: The full $(3 \times 3)$ conductivity tensors are summed over all grids first, and the trace is calculated afterwards. 
+    If local grids use a multiplicity factor $\lambda > 1$ to represent symmetry-equivalent regions of the Brillouin zone, summing the unrotated tensors directly does not apply the corresponding symmetry operations.
+  * If `calc_with_summed_sigma_tensor=False` (recommended for cubic systems): The pre-calculated isotropic averages $\sigma^{(P),\text{inter},(\text{TR})}$ and $\sigma^{(P),\text{intra},(\text{TR})}$ from each grid are summed directly without reconstructing the full $(3 \times 3)$ tensors.
 
-$$
-\sigma_{\alpha\beta}^{(\text{inter})} (\omega, T, \eta) 
-\approx \sum_{P \in \{P_{1},P_{2}, P_{3}\}} \sigma_{\alpha \beta}^{(P),\text{inter}} (\omega, T, \eta)
-$$
-$$
-\sigma_{\alpha\beta}^{(\text{intra})} (\omega, T, \eta) 
-\approx \sum_{P \in \{P_{1},P_{2}, P_{3}\}} \sigma_{\alpha \beta}^{(P),\text{intra}} (\omega, T, \eta)
-$$
+For each combination of `omega_list`, `eta_list`, and `t_list`, the isotropic average is calculated:
 
-* (2.) For each combination of `omega_list`, `eta_list`, and `t_list`, the isotropic average is calculated.
+If `calc_with_summed_sigma_tensor=True`:
 
 $$
 \sigma^{(\text{inter}), (TR)} = \frac{\sigma_{xx}^{(\text{inter})}+ \sigma_{yy}^{(\text{inter})} + \sigma_{zz}^{(\text{inter})}}{3}
+\quad \text{with} \quad
+\sigma_{\alpha\beta}^{(\text{inter})}
+= \sum_{P \in \{P_{1},P_{2}, P_{3}\}} \sigma_{\alpha \beta}^{(P),\text{inter}}
 $$
+
 $$
 \sigma^{(\text{intra}), (TR)} = \frac{\sigma_{xx}^{(\text{intra})}+ \sigma_{yy}^{(\text{intra})} + \sigma_{zz}^{(\text{intra})}}{3}
+\quad \text{with} \quad
+\sigma_{\alpha\beta}^{(\text{intra})}
+= \sum_{P \in \{P_{1},P_{2}, P_{3}\}} \sigma_{\alpha \beta}^{(P),\text{intra}}
+$$
+
+if `calc_with_summed_sigma_tensor=False`:
+
+$$
+\sigma^{(\text{inter}), (TR)}
+= \sum_{P \in \{P_{1},P_{2}, P_{3}\}} \frac{\sigma_{xx}^{(\text{inter}), (P)}+ \sigma_{yy}^{(\text{inter}), (P)} + \sigma_{zz}^{(\text{inter}), (P)}}{3}
+$$
+
+$$
+\sigma^{(\text{intra}), (TR)}
+= \sum_{P \in \{P_{1},P_{2}, P_{3}\}} \frac{\sigma_{xx}^{(\text{intra}), (P)}+ \sigma_{yy}^{(\text{intra}), (P)} + \sigma_{zz}^{(\text{intra}), (P)}}{3}
 $$
 
 * (3.) Then the total macroscopic conductivity is calculated. The following should be noted:

@@ -24,6 +24,7 @@ Main parameters for activating code blocks are `highlighted`.
 | --- | --- | --- | --- |
 | `calc_kubo_macro` | (bool) | Enables (`True`) or disables (`False`) the calculation of the total macroscopic conductivity and optical quantities <br> - optional; default: False | True |
 | drude_weight | (float) | Defines the Drude term $D$ for the analytical calculation of the intraband contribution (if `None`, only the grid contributions are used) <br> - optional; default: None | None |
+| `calc_with_summed_sigma_tensor` | (bool) | If `True`, sums the full $(3 \times 3)$ conductivity tensors over all grids first and computes the trace afterwards; if `False`, sums the pre-calculated isotropic traces ($\text{Tr}(\sigma)/3$) directly (recommended for cubic systems) <br> - optional; default: False | False |
 
 # Parameters for Plots
 

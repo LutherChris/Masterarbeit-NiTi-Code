@@ -2038,12 +2038,14 @@ def mme_to_df(p_str: str,
     return df
 
 def merge_df_dfmme(df: pd.DataFrame,
-                   df_mme: list):
+                   df_mme: list,
+                   bandnumbers: list = None):
     """ 
     - dann werden die k-Punkte beider Dataframes zugeordnet und die MME dem Dataframe der Energie hinzugefügt
     Args: 
         df:                 Dataframe der Energie
         df_mme:             Dataframe der Matrix-Elemente
+        bandnumbers:        Liste der Nummern der Bänder (Zählung beginnt bei 0)
     Return:
         df:                 Dataframe der Energie ergänzt durch die Spalten der Matrixelemente
     """
@@ -2054,8 +2056,15 @@ def merge_df_dfmme(df: pd.DataFrame,
     # Dataframes auf identischen Index überprüfen
     if not df.index.equals(df_mme.index):
         raise ValueError("Die Indizes der DataFrames stimmen nicht überein!")
-     
-    df1 = df.copy()
+
+    # Energiedaten für alle Bänder in bandnumbers
+    if bandnumbers is not None:
+        allowed_bands = {f"band{x}" for x in bandnumbers}
+        cols_df1 = [ col for col in df.columns if not col.startswith("band") or col in allowed_bands]
+        df1 = df[cols_df1]
+    else:
+        df1 = df
+    # Daten der MME
     df2 = df_mme.copy().rename(columns={"kx": "kx_mme", "ky": "ky_mme", "kz": "kz_mme"})
     df_merged = pd.concat([df1, df2], axis=1)
 
@@ -2069,9 +2078,7 @@ def merge_df_dfmme(df: pd.DataFrame,
         print(f"---->  Volle Übereinstimmung der Datenpunte. Vergleich erfolgreich! Anzahl der k-Punkte: {len(df_merged)}")
         df_final = df_merged.drop(columns=["kx_mme", "ky_mme", "kz_mme", "k_points_match"])
     else:
-        not_merged = df_merged[~df_merged["k_points_match"]]
-        print(f"----> WARNUNG: {len(not_merged)} Zeilen stimmen nich überein!")
-        df_final = df_merged
+        raise ValueError("Die k-Werte der Dataframes stimmen nicht überein!")
     return df_final
 
 # --------------------------------------------------------------------------------------
@@ -2117,7 +2124,6 @@ def sigma_k_inter(omega: float,
                   temperature: float,
                   eta: float, 
                   df_weights: pd.DataFrame,
-                  df_original: list,
                   bandnumbers: list,
                   unit_cell_volume: float,
                   spin_degeneracy: int = 2):
@@ -2129,33 +2135,20 @@ def sigma_k_inter(omega: float,
         omega:              Frequenz in rad/s
         temperature:        Temperatur in K
         eta:                positiver Parameter in rad/s
-        df_weights:                 Pandas Dataframe für MME in (a.u.)
-        df_original:        Pandas Dataframe der Energien in Hartree
+        df_weights:         Pandas Dataframe für MME (a.u.), Energien (Hartree), Gewichte
         bandnumbers:        Liste ausgewählter Bänder
         unit_cell_volume:   Volumen der Einheitszelle in (a.u.)^3
         spin_degeneracy:    Spin-Faktor = 2, wenn nicht anders in der QE-Rechnung definiert
     Return:
         df:             Das um die Tensoreinträg erweiterte Dataframe
     """    
-
-    for c in ("kx", "ky", "kz"):
-        if c not in df_weights.columns or c not in df_original.columns:
-            raise KeyError(f"Spalte '{c}' fehlt in df oder df_original.")
-
-    if not df_weights.index.equals(df_original.index):
-        raise ValueError("Zeilenindizes von df und df_original sind nicht identisch "
-                        "- die Zuordnung Impulselement -> Bandenergie wäre falsch!")
-
-    if not np.allclose(df_weights[["kx","ky","kz"]].to_numpy(),
-                    df_original[["kx","ky","kz"]].to_numpy(), atol=1e-10):
-        raise ValueError("Die k-Werte von df und df_original stimmen nicht überein!")
         
     # benötigte Konstanten
     kb = 3.166811563562458e-06 # [kb]=Hartree/K
     Ry = 2.179872361030e-18   # [Ry]=J
     Ha = 2*Ry
     hbar = 1.0545718176461565e-34 # [hbar]= Js
-    fermi_energy = df_original["fermi_energy"].iloc[0] # [fermi_energy]=Hartree
+    fermi_energy = df_weights["fermi_energy"].iloc[0] # [fermi_energy]=Hartree
     a0 = 5.29177210544e-11 # [a0]=m
     ee = 1.602176634e-19 # [ee]=C
     vcell = unit_cell_volume # [vcell]=(a.u.)^3
@@ -2167,8 +2160,8 @@ def sigma_k_inter(omega: float,
             return expit(-(E - fermi_energy)/(kb*T)) 
 
     omega_Ha = hbar * (omega + 1j * eta) / Ha          # Frequenz in Hartree
-    occ = {n: fermifunc(temperature, df_original[f"band{n}"]) for n in bandnumbers}
-    en  = {n: df_original[f"band{n}"] for n in bandnumbers}
+    occ = {n: fermifunc(temperature, df_weights[f"band{n}"]) for n in bandnumbers}
+    en  = {n: df_weights[f"band{n}"] for n in bandnumbers}
     factor = -1j * spin_degeneracy * ee**2 / (vcell * hbar * a0)         # = e²/(ħa₀) · (-i/V)
 
     axis = ["px", "py", "pz"]
@@ -2216,7 +2209,6 @@ def sigma_k_intra(omega: float,
                   temperature: float,
                   eta: float, 
                   df_weights: pd.DataFrame,
-                  df_original: list,
                   bandnumbers: list,
                   unit_cell_volume: float,
                   spin_degeneracy: int = 2):
@@ -2228,33 +2220,20 @@ def sigma_k_intra(omega: float,
         omega:              Frequenz in rad/s
         temperature:        Temperatur in K
         eta:                positiver Parameter in rad/s
-        df_weights:                 Pandas Dataframe für MME in (a.u.)
-        df_original:        Pandas Dataframe der Energien in Hartree
+        df_weights:         Pandas Dataframe für MME (a.u.), Energien (Hartree), Gewichte
         bandnumbers:        Liste ausgewählter Bänder
         unit_cell_volume:   Volumen der Einheitszelle in (a.u.)^3
         spin_degeneracy:    Spin-Faktor = 2, wenn nicht anders in der QE-Rechnung definiert
     Return:
         df:             Das um die Tensoreinträg erweiterte Dataframe
-    """    
-  
-    for c in ("kx", "ky", "kz"):
-        if c not in df_weights.columns or c not in df_original.columns:
-            raise KeyError(f"Spalte '{c}' fehlt in df oder df_original.")
-
-    if not df_weights.index.equals(df_original.index):
-        raise ValueError("Zeilenindizes von df und df_original sind nicht identisch "
-                        "- die Zuordnung Impulselement -> Bandenergie waere falsch!")
-
-    if not np.allclose(df_weights[["kx","ky","kz"]].to_numpy(),
-                    df_original[["kx","ky","kz"]].to_numpy(), atol=1e-10):
-        raise ValueError("Die k-Werte von df und df_original stimmen nicht ueberein!")
+    """
         
     # benötigte Konstanten
     kb = 3.166811563562458e-06 # [kb]=Hartree/K
     Ry = 2.179872361030e-18   # [Ry]=J
     Ha = 2*Ry
     hbar = 1.0545718176461565e-34 # [hbar]= Js
-    fermi_energy = df_original["fermi_energy"].iloc[0] # [fermi_energy]=Hartree
+    fermi_energy = df_weights["fermi_energy"].iloc[0] # [fermi_energy]=Hartree
     a0 = 5.29177210544e-11 # [a0]=m
     ee = 1.602176634e-19 # [ee]=C
     vcell = unit_cell_volume # [vcell]=(a.u.)^3
@@ -2266,7 +2245,7 @@ def sigma_k_intra(omega: float,
             return expit(-(E - fermi_energy)/(kb*T)) 
 
     omega_Ha = hbar * (omega + 1j * eta) / Ha          # Frequenz in Hartree
-    occ = {n: fermifunc(temperature, df_original[f"band{n}"]) for n in bandnumbers}
+    occ = {n: fermifunc(temperature, df_weights[f"band{n}"]) for n in bandnumbers}
 
     axis = ["px", "py", "pz"]
     new_cols = {}
@@ -2332,13 +2311,16 @@ def sigma(df: pd.DataFrame):
     - Summe über alle k-Punkt des Gitters mithilfe der Gewichte
 
     Args:
-        df:     Pandas Dataframe
+        df:                 Pandas Dataframe
     Return:
-        sigma_inter:    Interband-Anteil des Leitfähigkeitstensors
-        sigma_intra:    Intraband-Anteil des Leitfähigkeitstensors
+        sigma_inter:        Interband-Anteil des Leitfähigkeitstensors
+        sigma_intra:        Intraband-Anteil des Leitfähigkeitstensors
+        sigma_inter_trace:  Spur/3 des Interband-Anteils
+        sigma_intra_trace:  Spur/3 des Intraband-Anteils
     """
     weights = df["weights"]
     axis = ["px", "py", "pz"]
+
     sigma_inter = np.zeros((3,3), dtype=complex) # Nullmatrix
     sigma_intra = np.zeros((3,3), dtype=complex) # Nullmatrix
     for i, a1 in enumerate(axis):
@@ -2350,31 +2332,44 @@ def sigma(df: pd.DataFrame):
             intra = sum(sigma_intra_a1a2 * weights)
             sigma_inter[i][j] = inter
             sigma_intra[i][j] = intra
-    return sigma_inter, sigma_intra
+
+    # Berechnung der Spur / 3
+    sigma_inter_trace = np.trace(sigma_inter) / 3
+    sigma_intra_trace = np.trace(sigma_intra) / 3
+    
+    return sigma_inter, sigma_intra, sigma_inter_trace, sigma_intra_trace
 
 def sigma_trace(sigma_inter: float,
                 sigma_intra: float,
                 drude_weight: float=None,
                 eta: float=None,
-                omega: float=None):
+                omega: float=None,
+                calc_with_summed_sigma_tensor: bool=False):
     """
-    - berechnet Spur/3 der Leitfähigkeit aus Inter- und Intraband-Anteilen
-    - kombiniert den Interband-Anteil wahlweise mit dem direkt berechneten Intraband-Tensor und/oder einem analytischen Drude-Term
+    - berechnet bzw. übernimmt Spur/3 der Leitfähigkeit aus Inter- und Intraband-Anteilen
+    - kombiniert den Interband-Anteil mit dem Intraband-Anteil aus dem Gitter sowie optional mit einem analytischen Drude-Term
 
     Args:
-        sigma_inter:    Interband-Anteil des Leitfähigkeitstensors
-        sigma_intra:    Intraband-Anteil des Leitfähigkeitstensors
-        drude_weight:   Drude-Term
-        eta:            Streurate
-        omega:          Anregungsfrequenz
+        sigma_inter:                    Interband-Leitfähigkeit als (3,3)-Tensor (bei True) oder bereits gemittelte Spur/3 (bei False)
+        sigma_intra:                    Intraband-Leitfähigkeit als (3,3)-Tensor (bei True) oder bereits gemittelte Spur/3 (bei False)
+        drude_weight:                   Drude-Gewicht (optional; falls gesetzt, wird zusätzlich der analytische Drude-Term berechnet)
+        eta:                            Streurate / Dämpfungsparameter in rad/s
+        omega:                          Anregungsfrequenz in rad/s
+        calc_with_summed_sigma_tensor:  True, wenn sigma_inter/sigma_intra als (3,3)-Tensoren vorliegen und Spur/3 hier berechnet wird;
+                                        False, wenn Spur/3 bereits vorab berechnet wurde
     Return:
-        sigma_inter_trace:     Isotroper Mittelwert (Spur / 3) des Interband-Anteils.
-        sigma_intra_trace:     Isotroper Mittelwert (Spur / 3) des Intraband-Anteils.
-        sigma_trace_grid:      Gesamte isotrope Leitfähigkeit aus den beiden Tensor-Anteilen
-        sigma_trace_drude:     Gesamte isotrope Leitfähigkeit aus Interband-Spur und analytischem Drude-Term
+        sigma_inter_trace:     Isotroper Mittelwert (Spur / 3) des Interband-Anteils
+        sigma_intra_trace:     Isotroper Mittelwert (Spur / 3) des Intraband-Anteils
+        sigma_trace_grid:      Gesamte isotrope Leitfähigkeit aus Interband- und Intraband-Gitterbeitrag
+        sigma_trace_drude:     Gesamte isotrope Leitfähigkeit aus Interband-Spur und analytischem Drude-Term (None, falls nicht berechnet)
     """
-    sigma_inter_trace = np.trace(sigma_inter) / 3
-    sigma_intra_trace = np.trace(sigma_intra) / 3
+    if calc_with_summed_sigma_tensor:
+        sigma_inter_trace = np.trace(sigma_inter) / 3
+        sigma_intra_trace = np.trace(sigma_intra) / 3
+    else:
+        sigma_inter_trace = sigma_inter
+        sigma_intra_trace = sigma_intra
+
     sigma_trace_grid = sigma_inter_trace + sigma_intra_trace
 
     if (drude_weight is not None) and (eta is not None) and (omega is not None):

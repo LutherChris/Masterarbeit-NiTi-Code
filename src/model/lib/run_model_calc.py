@@ -370,30 +370,33 @@ def run(cfg):
 
     def make_kubo(df_mme, df_original, kubo_params, spin_degeneracy, bandnumbers, unit_cell_volume, lambdaP):
 
+        # Dataframes der Energien und MME zusammenfügen
+        df_merged = model.merge_df_dfmme(df_original, df_mme, bandnumbers)
+
         # Entfernung der \rho=0 Werte!
         if coord_system=="path":
             print(f"-- Entfernung von rho=0 aus den Daten ")
-            df_merged = model.merge_df_dfmme(df_original, df_mme)
-            df_mme_cut = model.model_cut_000(df_merged, "path")
-            df_original_cut = model.model_cut_000(df_original, "path")
+            df_merged = model.model_cut_000(df_merged, "path")
 
-        # Gewichte
-        df_weights = model.sigma_weights(df_mme_cut, lambdaP=lambdaP, unit_cell_volume=unit_cell_volume)
+        # Gewichte dem Dataframe hinzufügen
+        df_merged = model.sigma_weights(df_merged, lambdaP=lambdaP, unit_cell_volume=unit_cell_volume)
+        print(f"-- Gewichte dem Dataframe hinzugefügt")
 
         rows = []
         axis = ["px", "py", "pz"]
+
         # verschachtelte Schleifen über alle Parameter
         for omega, eta, temperature in product(*kubo_params):
 
             # Berechnung der Inter und Intrabandbeiträge zur Leitfähigkeit pro k-Punkt
-            df_k = model.sigma_k_inter(omega, temperature, eta, df_weights, df_original_cut, bandnumbers, unit_cell_volume, spin_degeneracy)   
-            df_k = model.sigma_k_intra(omega, temperature, eta, df_k, df_original_cut, bandnumbers, unit_cell_volume, spin_degeneracy)
+            df_k = model.sigma_k_inter(omega, temperature, eta, df_merged, bandnumbers, unit_cell_volume, spin_degeneracy)   
+            df_k = model.sigma_k_intra(omega, temperature, eta, df_k, bandnumbers, unit_cell_volume, spin_degeneracy)
 
-            ## Leitfähigkeit pro Gitter
-            sigma_inter, sigma_intra = model.sigma(df_k)
+            ## Leitfähigkeit pro Gitter, Anwendung der Gewichte
+            sigma_inter, sigma_intra, sigma_inter_trace, sigma_intra_trace = model.sigma(df_k)
             
-            ## Speichern der Leitfähigkeit in abhängigkeit der äußeren Parameter in einem DataFrame
-            row = {"omega": omega, "eta": eta, "T": temperature}
+            ## Leitfähigkeit in Abhängigkeit der äußeren Parameter in einem DataFrame
+            row = {"omega": omega, "eta": eta, "T": temperature, "sigma_inter_trace": sigma_inter_trace, "sigma_intra_trace": sigma_intra_trace}
             tensors = {"sigma_inter": sigma_inter, "sigma_intra": sigma_intra}
             for name, tensor in tensors.items():
                 for i, a1 in enumerate(axis):
@@ -403,7 +406,12 @@ def run(cfg):
                         row[f"{name}_{a1}{a2}_imag"] = np.imag(val)
             rows.append(row)
         df_sigma = pd.DataFrame(rows)
-        return df_sigma
+
+        # Wenn genau eine Kombination berechnet wurde, wird df_k ebendfalls zurückgegeben
+        if len(rows) == 1:
+            return df_sigma, df_k
+
+        return df_sigma, None
     
     # ###################################################################################
     # Hauptteil
@@ -576,7 +584,7 @@ def run(cfg):
     if calc_kubo:
 
         if (df_mme is None): 
-            raise ValueError("Weder 'analysis' noch 'load_csv' ist aktiv – es liegt kein DataFrames 'df_mme' vor!")
+            raise ValueError("Weder 'analysis' noch 'load_csv' ist aktiv – es liegt kein DataFrame 'df_mme' vor!")
         # Energie-Daten in Hartree
         df_original = model.model_load_df(p_str, n_str, datlabel, "df_original", modeltype) 
 
@@ -592,6 +600,9 @@ def run(cfg):
         
         print(f"-- Berechnung der Leitfähigkeit")
         kubo_params = [omega_list, eta_list, t_list]
-        df_sigma = make_kubo(df_mme, df_original, kubo_params, spin_degeneracy, bandnumbers, unit_cell_volume, lambdaP)
+        df_sigma, df_k = make_kubo(df_mme, df_original, kubo_params, spin_degeneracy, bandnumbers, unit_cell_volume, lambdaP)
         # Dataframe als csv-Datei speichern
         model.model_save_csv(df_sigma, p_str, n_str, datlabel, "df_sigma", modeltype)
+        # Dataframe df_k als csv-Datei speicher, falls nur eine Kombination eta, omega, temperature berechnet wurde
+        if df_k is not None:
+            model.model_save_csv(df_k, p_str, n_str, datlabel, "df_sigma_k", modeltype)

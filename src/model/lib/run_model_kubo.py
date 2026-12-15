@@ -25,6 +25,8 @@ def run(cfg):
         datlabel_list = get_cfg("datlabel_list", required=True)
         epsilon_r = get_cfg("epsilon_r", required=True)
         drude_weight = get_cfg("drude_weight", None)
+        calc_with_summed_sigma_tensor = get_cfg("calc_with_summed_sigma_tensor", False)
+
 
         N_points = len(p_list)
         modeltype_list = get_cfg("modeltype_list", ["out-data"] * N_points)
@@ -37,6 +39,8 @@ def run(cfg):
 
             # Laden der Dataframes
             df_sigma = model.model_load_df(p_str, n_str, datlabel_list[i], "df_sigma", modeltype_list[i])
+            for col in df_sigma.select_dtypes(include=["object", "string"]).columns:
+                df_sigma[col] = df_sigma[col].apply(complex)
             df_sigma_list.append(df_sigma)
 
         # Parameter-Spalten
@@ -60,24 +64,30 @@ def run(cfg):
         df_sigma_ges = df_sigma_list[0][param_cols].copy()
         df_sigma_ges[sigma_cols] = sum(df[sigma_cols] for df in df_sigma_list)
 
-        # In (N, 3, 3)-Tensoren umwandeln
-        sigma_inters, sigma_intras = model.df_to_sigma_tensors(df_sigma_ges)
         omegas = df_sigma_ges["omega"].to_numpy()
         etas = df_sigma_ges["eta"].to_numpy()
         temps = df_sigma_ges["T"].to_numpy()
+        
+        # In (N, 3, 3)-Tensoren umwandeln
+        if calc_with_summed_sigma_tensor:
+            print(f"Berechnung mit der Summe aus Tensoren!")
+            print(f"ACHTUNG: Die berechnung der Spur erfolgt nach dieser Summe. Bei der Multiplizität von Umgebungen aufgrund der Symmetrie müssten Symmetrie-Operationen berücksichtigt werden!")
+            print(f"Beispiel der ersten Summe:")
+            sigma_inters, sigma_intras = model.df_to_sigma_tensors(df_sigma_ges)
+            print("=======================================")
+            print(f"Am Beispiel von: eta={etas[0]}, omega={omegas[0]}, T={temps[0]}")
+            print("----> Sigma | Intra")
+            print(f"      Realteil:\n{sigma_intras[0].real}")
+            print(f"      Imaginärteil:\n{sigma_intras[0].imag}")
+            print("----> Sigma | Inter")
+            print(f"      Realteil:\n{sigma_inters[0].real}")
+            print(f"      Imaginärteil:\n{sigma_inters[0].imag}")
+        else:
+            sigma_inters = df_sigma_ges["sigma_inter_trace"].to_numpy()
+            sigma_intras = df_sigma_ges["sigma_intra_trace"].to_numpy()
 
-        print("=======================================")
-        print(f"Am Beispiel von: eta={etas[0]}, omega={omegas[0]}, T={temps[0]}")
-        print("----> Sigma | Intra")
-        print(f"      Realteil:\n{sigma_intras[0].real}")
-        print(f"      Imaginärteil:\n{sigma_intras[0].imag}")
-        print("----> Sigma | Inter")
-        print(f"      Realteil:\n{sigma_inters[0].real}")
-        print(f"      Imaginärteil:\n{sigma_inters[0].imag}")
-
-        print("")
-        print("Berechnung makroskopischer Größen")
-        print("Annahme: keine Transmission")
+        print("\nBerechnung makroskopischer Größen")
+        print("-- Annahme: keine Transmission")
 
         results_grid = []
         results_drude = []
@@ -89,7 +99,7 @@ def run(cfg):
             eta = etas[i]
             temperature = temps[i] 
 
-            sigma_inter_trace, sigma_intra_trace, sigma_trace_grid, sigma_trace_drude = model.sigma_trace(sigma_inter, sigma_intra, drude_weight, eta, omega)
+            sigma_inter_trace, sigma_intra_trace, sigma_trace_grid, sigma_trace_drude = model.sigma_trace(sigma_inter, sigma_intra, drude_weight, eta, omega, calc_with_summed_sigma_tensor)
 
             # ----------------------------------------------------------------------------
             # Berücksichtigung des reinen Gitters
