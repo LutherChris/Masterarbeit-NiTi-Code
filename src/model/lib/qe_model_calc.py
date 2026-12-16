@@ -637,8 +637,7 @@ def path_grid(modeltype_path: str,
 
 
     # Spezielle Untersuchung (deaktiviert)
-    """print(f"\n {rho_lin/2}")
-    fig, ax = plt.subplots(figsize=(6, 1))
+    """fig, ax = plt.subplots(figsize=(6, 1))
     ax.plot(rho_lin, np.zeros_like(rho_lin), marker='o', markersize=2)
     ax.yaxis.set_visible(False)
     ax.margins(y=0.01)
@@ -1002,7 +1001,7 @@ def path_grid_2B(k0: list,
     found_rB3 = points_in_grid(k_grid_center, rB3)
 
     if not (found_rB1 and found_rB2 and found_rB3):
-        print("\nACHTUNG!!! -- Mindestens ein Pfad ist nicht vollständig im Gitter enthalten!!")
+        print("----> ACHTUNG!!! -- Mindestens ein Pfad ist nicht vollständig im Gitter enthalten!!")
 
     coords = []
     for k in k_grid:
@@ -1266,7 +1265,7 @@ def change_config_namelist(path_in: str,
         if re.search(namelist, line):
             part = line.split("= ")
             new_line = str(part[0])+"= "+str(new_value)+"\n"
-            print(f"{line} > {new_line}")
+            print(f"----> {line} > {new_line}")
             new_lines.append(new_line)
             continue       
         new_lines.append(line)
@@ -1380,7 +1379,7 @@ def model_calc(coords: list,
         start_time_0 = time.time()
         start_time = time.time()
         log_file = open(path_log, "w")
-        print(f"---->{suffix}", file=log_file)
+        print(f"----> {suffix}", file=log_file)
 
     # führe scf-Rechnung mit Konfigurationsdatei aus Ordner prefix aus, falls diese noch nicht durchgeführt wurde 
     # kopiere die Daten der scf-Rechnung aus tmp_prefix nach tmp_prefix_COPY
@@ -1391,7 +1390,7 @@ def model_calc(coords: list,
         num_cores = config.num_cores
         num_pool = config.num_pool
         if num_cores > 1:
-            print(f"- Parallele Berechnung mit {num_cores} Kernen")
+            print(f"----> Parallele Berechnung mit {num_cores} Kernen")
             process_scf = subprocess.Popen(f"cd {qe_working_directory} && mpirun -np {num_cores} pw.x -npool {num_pool} -in {path_scf_in} > {path_scf_out}", shell=True, stdout=subprocess.DEVNULL)
         else:
             process_scf = subprocess.Popen(f"cd {qe_working_directory} && pw.x -in {path_scf_in} > {path_scf_out}", shell=True, stdout=subprocess.DEVNULL)
@@ -1413,7 +1412,7 @@ def model_calc(coords: list,
     num_cores = config.num_cores
     num_pool = config.num_pool
     if num_cores > 1:
-        print(f"- Parallele Berechnung mit {num_cores} Kernen")
+        print(f"----> Parallele Berechnung mit {num_cores} Kernen")
         process_nscf = subprocess.Popen(f"cd {qe_working_directory} && mpirun -np {num_cores} pw.x -npool {num_pool} -in {path_nscf_in} > {path_nscf_out}", shell=True, stdout=subprocess.DEVNULL)
     else:
         process_nscf = subprocess.Popen(f"cd {qe_working_directory} && pw.x -in {path_nscf_in} > {path_nscf_out}", shell=True, stdout=subprocess.DEVNULL)
@@ -1542,8 +1541,7 @@ def calc_mme(p_str: str,
 
     if enable_logging and log_file:
         print("----> %.2f s --- Calculation DONE" % (time.time() - start_time_0))
-        print("----> %.2f s --- Calculation DONE" % (time.time() - start_time_0), file=log_file)
-        print("")     
+        print("----> %.2f s --- Calculation DONE" % (time.time() - start_time_0), file=log_file)  
         log_file.close()
 
 # ######################################################################################
@@ -2025,14 +2023,14 @@ def mme_to_df(p_str: str,
                 for n, i in enumerate(selected_bands[1:]):
                     for j in selected_bands[:-1]:
                         if (nbnd_occ in selected_bands) and (nbnd_occ != nbnd-1) and j<i:
-                                print(nbnd_occ, (n,j,i))
-                                print(avg_k[k][p][n])
+                                #print(f"----> {nbnd_occ}, {(n,j,i)}")
+                                #print(f"----> {avg_k[k][p][n]}")
                                 row.append(avg_k[k][p][n][j])
                         else:
                             row.append(None)
             df_rows.append(row)
         df = pd.DataFrame(df_rows, columns=keys)
-        print(df)
+        #print(df)
         print(f"----> DataFrame erfolgreich erstellt! Shape: {df.shape}")
     
     return df
@@ -2049,7 +2047,7 @@ def merge_df_dfmme(df: pd.DataFrame,
     Return:
         df:                 Dataframe der Energie ergänzt durch die Spalten der Matrixelemente
     """
-    print("---->  Vergleich beider Dataframes df, df_mme")
+    print("----> Vergleich beider Dataframes df, df_mme")
     # Prüfung, ob beiden Dataframes gleich viele Zeilen haben
     if len(df) != len(df_mme):
         raise ValueError("Die Dataframes haben unterschiedlich viele k-Punkt!")
@@ -2075,7 +2073,7 @@ def merge_df_dfmme(df: pd.DataFrame,
     df_merged["k_points_match"] = kx_match & ky_match & kz_match
 
     if df_merged["k_points_match"].all():
-        print(f"---->  Volle Übereinstimmung der Datenpunte. Vergleich erfolgreich! Anzahl der k-Punkte: {len(df_merged)}")
+        print(f"----> Volle Übereinstimmung der Datenpunte. Vergleich erfolgreich! Anzahl der k-Punkte: {len(df_merged)}")
         df_final = df_merged.drop(columns=["kx_mme", "ky_mme", "kz_mme", "k_points_match"])
     else:
         raise ValueError("Die k-Werte der Dataframes stimmen nicht überein!")
@@ -2501,7 +2499,7 @@ def model_find_intersect(df: pd.DataFrame,
     # finde Index, bei dem die Summe der Energien am kleinsten ist
     index_min = df_energy.abs().sum(axis=1).idxmin()
 
-    print("Schnittpunkt:")
+    print("----> Schnittpunkt:")
     print(df.iloc[index_min].to_string(float_format='{:.15f}'.format))
 
 # --------------------------------------------------------------------------------------
@@ -2605,7 +2603,6 @@ def model_cut_000(df: pd.DataFrame,
     elif coord_system=="path":
         df = df[~((df["rho"] == 0))]
     # print(f"----> Neue Rho-Verteilung:\n {df["rho"].unique()}")
-    print()
     return df
 
 def model_cut_df_to_thz_range(df: pd.DataFrame,
@@ -2722,7 +2719,6 @@ def model_cut_df_to_thz_range(df: pd.DataFrame,
         print(f"----> {axes[0]}: [{x_min_old} , {x_max_old}] -> [{x_min_neu} , {x_max_neu}]")
         print(f"----> {axes[1]}: [{y_min_old} , {y_max_old}] -> [{y_min_neu} , {y_max_neu}]")
         print(f"----> {axes[2]}: [{z_min_old} , {z_max_old}] -> [{z_min_neu} , {z_max_neu}]")
-        print()
         return df_neu
 
 # ######################################################################################
@@ -2770,16 +2766,16 @@ def load_model(modeltype: str,
         A = models.model_regular_3(orders[0], x, y, z, coeffs=coeffs, no_a0=no_a0)
     # --------------------------------------------------------------------------------------------
     elif modeltype == "regular_4":
-        print(f"WARNUNG: Nur für Skalierung auf [-1,1]. Falls nicht, muss der Parameter L im Modell manuell angepasst werden!")
+        print(f"----> WARNUNG: Nur für Skalierung auf [-1,1]. Falls nicht, muss der Parameter L im Modell manuell angepasst werden!")
         A = models.model_regular_4(orders[0], orders[1], x, y, z, symmetry=symmetry, coeffs=coeffs, no_a0=no_a0)
     elif modeltype == "regular_5":
-        print(f"WARNUNG: Nur für Skalierung auf [-1,1]. Falls nicht, muss der Parameter L im Modell manuell angepasst werden!")
+        print(f"----> WARNUNG: Nur für Skalierung auf [-1,1]. Falls nicht, muss der Parameter L im Modell manuell angepasst werden!")
         A = models.model_regular_5(orders[0], orders[1], x, y, z, symmetry=symmetry, coeffs=coeffs, no_a0=no_a0)
     elif modeltype == "regular_6":
-        print(f"WARNUNG: Nur für Skalierung auf [-1,1]. Falls nicht, muss der Parameter L im Modell manuell angepasst werden!")
+        print(f"----> WARNUNG: Nur für Skalierung auf [-1,1]. Falls nicht, muss der Parameter L im Modell manuell angepasst werden!")
         A = models.model_regular_6(orders[0], orders[1], orders[2], x, y, z, symmetry=symmetry, coeffs=coeffs, no_a0=no_a0)
     elif modeltype == "regular_7":
-        print(f"WARNUNG: Nur für Skalierung auf [-1,1]. Falls nicht, muss der Parameter L im Modell manuell angepasst werden!")
+        print(f"----> WARNUNG: Nur für Skalierung auf [-1,1]. Falls nicht, muss der Parameter L im Modell manuell angepasst werden!")
         A = models.model_regular_7(orders[0], orders[1], orders[2], x, y, z, symmetry=symmetry, coeffs=coeffs, no_a0=no_a0)
     # --------------------------------------------------------------------------------------------
     elif modeltype == "cylindrical_1":
@@ -3000,14 +2996,14 @@ def model_a0_correction(df: pd.DataFrame,
 
     print("----> Fehler in a0 vor der Verschiebung:")
     print(f"----> |f - band| = {dE}")
-    print(f"alter Koeffizient: {coeffs[0]}")
+    print(f"----> alter Koeffizient: {coeffs[0]}")
     if f > E:
         coeffs[0] = coeffs[0] - dE
     elif f < E:
         coeffs[0] = coeffs[0] + dE
     else:
         coeffs[0] = coeffs[0]
-    print(f"neuer Koeffizient: {coeffs[0]}")
+    print(f"----> neuer Koeffizient: {coeffs[0]}")
     
     return coeffs
 

@@ -19,6 +19,7 @@ def run(cfg):
     plot_kubo_macro = get_cfg("plot_kubo_macro", False)
 
     if calc_kubo_macro:
+        print("Berechnung der makroskopischen Leitfähigkeit")
 
         p_list = get_cfg("p_list", required=True)
         n_list = get_cfg("n_list", required=True)
@@ -26,12 +27,11 @@ def run(cfg):
         epsilon_r = get_cfg("epsilon_r", required=True)
         drude_weight = get_cfg("drude_weight", None)
         calc_with_summed_sigma_tensor = get_cfg("calc_with_summed_sigma_tensor", False)
-
-
         N_points = len(p_list)
         modeltype_list = get_cfg("modeltype_list", ["out-data"] * N_points)
 
         # Laden der Sigma-DataFrames
+        print("----> Lade Sigma-Dataframes")
         df_sigma_list = []
         for i in range(N_points):
             n, n_str = model.change_parameter_pn(n_list[i])
@@ -50,6 +50,7 @@ def run(cfg):
         # Anzahl der Zeilen (Parameter-Kombinationen)
         N_params = len(df_sigma_list[0])
 
+        print("----> Konsistenzcheck der Dataframes")
         # Prüfe, ob alle Dataframes gleich lang sind.
         for i in range(1, N_points):
             if N_params != len(df_sigma_list[i]):
@@ -61,6 +62,7 @@ def run(cfg):
                 raise ValueError(f"Parameter (omega, eta, T) von Punkt {i+1} stimmten nicht mit Punkt 1 überein!")
 
         # Summe über alle sigma-Spalten
+        print("----> Summe über alle Spalten")
         df_sigma_ges = df_sigma_list[0][param_cols].copy()
         df_sigma_ges[sigma_cols] = sum(df[sigma_cols] for df in df_sigma_list)
 
@@ -70,11 +72,10 @@ def run(cfg):
         
         # In (N, 3, 3)-Tensoren umwandeln
         if calc_with_summed_sigma_tensor:
-            print(f"Berechnung mit der Summe aus Tensoren!")
-            print(f"ACHTUNG: Die berechnung der Spur erfolgt nach dieser Summe. Bei der Multiplizität von Umgebungen aufgrund der Symmetrie müssten Symmetrie-Operationen berücksichtigt werden!")
-            print(f"Beispiel der ersten Summe:")
+            print("----> Berechnung der Spur nach Summe über alle Spalten")
+            print(f"----> ACHTUNG: Bei der Multiplizität von Umgebungen aufgrund der Symmetrie müssten Symmetrie-Operationen berücksichtigt werden!")
+            print(f"====> Beispiel der ersten Summe:")
             sigma_inters, sigma_intras = model.df_to_sigma_tensors(df_sigma_ges)
-            print("=======================================")
             print(f"Am Beispiel von: eta={etas[0]}, omega={omegas[0]}, T={temps[0]}")
             print("----> Sigma | Intra")
             print(f"      Realteil:\n{sigma_intras[0].real}")
@@ -86,8 +87,7 @@ def run(cfg):
             sigma_inters = df_sigma_ges["sigma_inter_trace"].to_numpy()
             sigma_intras = df_sigma_ges["sigma_intra_trace"].to_numpy()
 
-        print("\nBerechnung makroskopischer Größen")
-        print("-- Annahme: keine Transmission")
+        print("----> Berechnung makroskopischer Größen (Annahme: keine Transmission)")
 
         results_grid = []
         results_drude = []
@@ -157,7 +157,7 @@ def run(cfg):
                 "R": reflection_R_drude,
                 "A": absorption_A_drude,
                 })
-
+        print("----> Berechnung makroskopischer Größen abgeschlossen!")
         df_optics_grid = pd.DataFrame(results_grid)
         model.save_kubo_csv(df_optics_grid, "df_optics_grid")
         model.save_kubo_csv(df_sigma_ges, "df_sigma_ges")

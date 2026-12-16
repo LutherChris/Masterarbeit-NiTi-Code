@@ -78,15 +78,15 @@ def run(cfg):
         # Festlegung des Gitters durch Parameter grid_type und entsprechende Funktionsvariablen; optionale Rotation für bestimmte Gittertypen
         # -------------------------------------------------------------------------------
         if grid_type == "regular":
-            print("- kartesisches Gitters")
+            print("----> kartesisches Gitters")
             k_grid, k_grid_center, coords, dV_list = model.regular_grid(k0, p, n, decimals=decimals)
             t_grid, v_grid = None, None
             if rotation:
-                print(f"- Rotation des Gitters:")
+                print("----> Rotation des Gitters:")
                 k_grid, coords = model.rotation_grid(k_grid_center, k0, u_axis, a_axis, decimals=decimals)
 
         elif grid_type == "cylindrical":
-            print("- zylindrisches Gitter")
+            print("----> zylindrisches Gitter")
 
             z_axis = get_cfg("z_axis", required=True)
             phi_sym = get_cfg("phi_sym", 1)
@@ -101,7 +101,7 @@ def run(cfg):
                 raise ValueError(f"Achtung: Rotation funktioniert nicht in diesem Gitter!")
             
         elif grid_type == "path":
-            print("- Polar-Gitter entlang des Pfades")
+            print("----> Polar-Gitter entlang des Pfades")
 
             modeltype_path = get_cfg("modeltype_path", required=True)
             a_coeffs = get_cfg("a_coeffs", required=True)
@@ -120,7 +120,7 @@ def run(cfg):
                 raise ValueError(f"Achtung: Rotation funktioniert nicht in diesem Gitter!")
             
         elif grid_type == "path_grid_semi_regular":
-            print("- Gitter entlang des Pfades aus verschobenen Pfaden")
+            print("----> Gitter entlang des Pfades aus verschobenen Pfaden")
 
             modeltype_path = get_cfg("modeltype_path", required=True)
             a_coeffs = get_cfg("a_coeffs", required=True)
@@ -131,7 +131,7 @@ def run(cfg):
                 raise ValueError(f"Achtung: Rotation funktioniert nicht in diesem Gitter!")
             
         elif grid_type == "path_grid_2B":
-            print("- Gitter für Punkt 2B")
+            print("----> Gitter für Punkt 2B")
 
             a_coeffs = get_cfg("a_coeffs", required=True)
             path_phi_sym = get_cfg("path_phi_sym", 1)
@@ -166,8 +166,7 @@ def run(cfg):
             else:
                 model.plot_grid(k_grid, k0, plot_u, plot_R, plot_a, plot_r, plot_v, plot_phi_steps, "k-Gitter für QE")
             model.plot_grid(k_grid_center, k0, plot_u, plot_R, plot_a, plot_r, plot_v, plot_phi_steps, "k-Gitter im Koordinatenursprung")
-        print(f"Gitter erfolgreich definiert")
-        print()
+        print(f"Gitter erfolgreich definiert!")
         return k_grid, k_grid_center, coords, t_grid, v_grid, dV_list
 
     def make_analysis_energy(p, p_str, n_str, k_grid_center, t_grid, v_grid, dV_list, bandnumbers, pca, find_intersection):
@@ -181,10 +180,11 @@ def run(cfg):
         - Entfernung von 0-Werten aus den Daten (optional)
         - Zuschneiden der Daten auf den THz-aktiven Bereich (optional)
         """
+        print("----> Analyse der Energien")
         # -------------------------------------------------------------------------------
         # Lade Daten aus der Ausgabe-Dateie der QE-Berechnung + Speicherung
         # -------------------------------------------------------------------------------
-        print("- Lade Daten aus xml-File und speichere als Dataframe (Energie)")
+        print("----> Lade Daten aus xml-File und speichere als Dataframe (Energie)")
         df_original, df = model.model_xml_to_df(k0, p_str, n_str, k_grid_center, datlabel, bandnumbers, t_grid, v_grid, dV_list)
     
         # Speichern
@@ -195,12 +195,12 @@ def run(cfg):
         # -------------------------------------------------------------------------------
         # Skalierung des Gitters
         if coord_system == "xyz_scaled":
-            print("- Skalierung des Gitters im Koordinatenursprung auf [-1,1]")
+            print("----> Skalierung des Gitters im Koordinatenursprung auf [-1,1]")
             df = model.scale_grid(df, k_grid_center, p, grid_type)
 
         # Transformation des Gitters in Pfadvektoren, wenn grid_type kein Pfadgitter ist.
         if (coord_system == "path") and (grid_type != "path") and (grid_type != "path_grid_semi_regular") and (grid_type != "path_grid_2B"):
-            print("- Transformation des Gitters in Pfadkoordinaten")
+            print("----> Transformation des Gitters in Pfadkoordinaten")
 
             coord_basis_path_transformation = get_cfg("coord_basis_path_transformation", required=True)
 
@@ -223,7 +223,7 @@ def run(cfg):
             energy_pca = get_cfg("energy_pca", required=True)
  
             if grid_type == "regular":
-                print(f"- Hauptkomponentenanalyse von {energy_pca}")
+                print(f"----> Hauptkomponentenanalyse von {energy_pca}")
                 # Berechnung des Gradienten und Krümmung
                 df = model.model_gradient(df, energy_pca)
                 df = model.model_gradient(df, f"grad_{energy_pca}")
@@ -237,7 +237,7 @@ def run(cfg):
         # Berechnung des Schnittpunktes (optional)
         # -------------------------------------------------------------------------------
         if find_intersection:
-            print("- Berechnung des Schnittpunktes")
+            print("----> Berechnung des Schnittpunktes")
             intersect_point = get_cfg("intersect_point", required=True)
             model.model_find_intersect(df, intersect_point)
 
@@ -256,14 +256,15 @@ def run(cfg):
         # -------------------------------------------------------------------------------
         # Lade Daten aus den Ausgabe-Dateie der QE-Berechnung + Speicherung
         # -------------------------------------------------------------------------------
+        print("----> Analyse der MME")
         # Prüfe, ob Daten der Matrix-Elemente vorliegen und falls ja, werden sie gelesen
         if os.path.exists(config.path_p_avg_copy(datlabel, p_str, n_str)):
-            print("Lade Daten aus p_avg.dat und speichere als Dataframe (Matrix-Impuls-Elemente)")
+            print("----> Lade Daten aus p_avg.dat und speichere als Dataframe (Matrix-Impuls-Elemente)")
             df_mme = model.mme_to_df(p_str, n_str, datlabel, bandnumbers=bandnumbers)
             # Speichern
             model.model_save_csv(df_mme, p_str, n_str, datlabel, "df_mme", modeltype)
         else:
-            print("Es liegen keine Matrix-Impuls-Elemente als p_avg.dat vor!")
+            print("----> Es liegen keine Matrix-Impuls-Elemente als p_avg.dat vor!")
             df_mme = None
 
         return df_mme
@@ -272,7 +273,7 @@ def run(cfg):
         # -------------------------------------------------------------------------------
         # Matrix Elemente dem Dataframe der Energie hinzufügen
         # -------------------------------------------------------------------------------
-        print("- Hinzufügen der Matrix Elemente zum Dataframe der Energie")
+        print("----> Hinzufügen der Matrix Elemente zum Dataframe der Energie")
         # Dataframe der Energie zur Sicherheit vorher speichern
         model.model_save_csv(df, p_str, n_str, datlabel, "df_energy", modeltype)
         df = model.merge_df_dfmme(df, df_mme)
@@ -281,14 +282,14 @@ def run(cfg):
         # Entfernung von 0-Werten aus den Daten (optional)
         # -------------------------------------------------------------------------------
         if no_000:
-            print(f"- Entfernung von 0-Werte aus den Daten")
+            print(f"----> Entfernung von 0-Werte aus den Daten")
             df = model.model_cut_000(df, coord_system)
 
         # -------------------------------------------------------------------------------
         # Zuschneiden der Daten auf den THz-aktiven Bereich (optional)
         # -------------------------------------------------------------------------------
         if cut_df_for_fit: 
-            print("- Zuschneiden der Daten auf den THz-aktiven Bereich")
+            print("----> Zuschneiden der Daten auf den THz-aktiven Bereich")
 
             cut_value_diff = get_cfg("cut_value_diff", required=True)
             cut_value_bands = get_cfg("cut_value_bands", required=True)
@@ -300,7 +301,7 @@ def run(cfg):
         # Berechnung statistischer Größen für die Matrix-Elemente (optional)
         # -------------------------------------------------------------------------------
         if mme_statistics:
-            print("- Berechnung statistische Größen der Matrix-Impuls-Elemente")
+            print("----> Berechnung statistische Größen der Matrix-Impuls-Elemente")
 
             df_key = get_cfg("df_key", required=True)
 
@@ -375,12 +376,12 @@ def run(cfg):
 
         # Entfernung der \rho=0 Werte!
         if coord_system=="path":
-            print(f"-- Entfernung von rho=0 aus den Daten ")
+            print(f"----> Entfernung von rho=0 aus den Daten")
             df_merged = model.model_cut_000(df_merged, "path")
 
         # Gewichte dem Dataframe hinzufügen
         df_merged = model.sigma_weights(df_merged, lambdaP=lambdaP, unit_cell_volume=unit_cell_volume)
-        print(f"-- Gewichte dem Dataframe hinzugefügt")
+        print(f"----> Gewichte dem Dataframe hinzugefügt")
 
         rows = []
         axis = ["px", "py", "pz"]
@@ -416,7 +417,7 @@ def run(cfg):
     # ###################################################################################
     # Hauptteil
     # ###################################################################################
-    print(f"\nHauptpfad der Berechnung:\n main_directory={config.main_directory}\n")
+    print(f"Hauptpfad der Berechnung: main_directory={config.main_directory}")
       
     # Umrechnung der Parameter n und p in arrays und strings
 
@@ -436,19 +437,17 @@ def run(cfg):
         print("scf und nscf-Berechnungen durch Quantum Espresso")
         model.model_calc(coords, p_str, n_str, datlabel, enable_logging=True)
         print("Alle scf und nscf-Berechnungen abgeschlossen!")
-        print()
     
     if calc_mme:
         print("Berechnung der Matrix-Elemente")
         model.calc_mme(p_str, n_str, datlabel, enable_logging=True)
         print("Alle Berechnungen der Matrix-Elemente abgeschlossen!")
-        print()
 
     # -----------------------------------------------------------------------------------
     # Analyse und Anpassung
     # -----------------------------------------------------------------------------------
     if analysis:
-
+        print("Analyse und Anpassung")
         no_000 = get_cfg("no_000", False)
         cut_df_for_fit = get_cfg("cut_df_for_fit", False)
         pca = get_cfg("pca", False)
@@ -459,6 +458,7 @@ def run(cfg):
         df = make_analysis_energy(p, p_str, n_str, k_grid_center, t_grid, v_grid, dV_list, bandnumbers, pca, find_intersection)
         df_mme = make_analysis_mme(p_str, n_str, bandnumbers)
         df = make_merge_and_cut(df, p_str, n_str, df_mme, coord_system, cut_df_for_fit, no_000, mme_statistics)
+        print("Analyse und Anpassungen abgeschlossen!")
 
     # -----------------------------------------------------------------------------------
     # Laden der pandas-Dataframes
@@ -472,13 +472,15 @@ def run(cfg):
         if os.path.exists(path_p_avg):
             df_mme = model.model_load_df(p_str, n_str, datlabel, "df_mme", modeltype)
         else:
-            print("Es liegt kein Dataframe mit den Matrixelementen vor!")
+            print("----> Es liegt kein Dataframe mit den Matrixelementen vor!")
         print()
+        print("Laden abgeschlossen!")
 
     # -----------------------------------------------------------------------------------
     # Modellierung
     # -----------------------------------------------------------------------------------
     if calc_model:
+        print(f"Modellierung")
 
         if df is None: 
                     raise ValueError("Weder 'analysis' noch 'load_csv' ist aktiv – es liegt kein DataFrame 'df' vor!")
@@ -506,13 +508,12 @@ def run(cfg):
         cut_value_diff = get_cfg("cut_value_diff", None)
         cut_value_bands = get_cfg("cut_value_bands", None)
         
-        print("Modellierung")
-        print(f"- Modeltyp: {modeltype} für Achse: {energy_model}")
-        print(f"- maximale Anzahl an Koeffizienten: {max_coeffs}")
+        print(f"----> Modeltyp: {modeltype} für Achse: {energy_model}")
+        print(f"----> maximale Anzahl an Koeffizienten: {max_coeffs}")
         if (cut_value_diff is None) or (cut_value_bands is None):
-            print("- Die Parameter 'cut_value_diff', 'cut_value_bands' und 'complete_cut' zur Definition des THz-aktiven Bereichs sind nicht definiert: keine Auswertung der Fehler in diesem Bereich!")
+            print("----> Die Parameter 'cut_value_diff', 'cut_value_bands' und 'complete_cut' zur Definition des THz-aktiven Bereichs sind nicht definiert: keine Auswertung der Fehler in diesem Bereich!")
         else:
-            print(f"- Definition des THz-aktiven Bereichs: diff<{cut_value_diff}, E0>-{cut_value_bands}, E1<{cut_value_bands}")
+            print("----> Definition des THz-aktiven Bereichs: diff<{cut_value_diff}, E0>-{cut_value_bands}, E1<{cut_value_bands}")
 
         orders_lists = [p_order_list, f_order_list, l_order_list, k_order_list, p1_order_list, p2_order_list, p3_order_list]
 
@@ -523,7 +524,7 @@ def run(cfg):
         # verschachtelte Schleifen über alle Ordnungen
         for p_order, f_order, l_order, k_order, p1_order, p2_order, p3_order in product(*orders_lists):
             orders = (p_order, f_order, l_order, k_order, p1_order, p2_order, p3_order)
-            print(f"-- Ordnung = {orders}")
+            print(f"----> Ordnung = {orders}")
             err, err_thz = make_model(p_str, n_str, df, orders, energy_model, params_model)
             rows.append({
                 "p_order": p_order,
@@ -577,11 +578,13 @@ def run(cfg):
             model.model_save_csv(df_errors, p_str, n_str, datlabel, f"errors_{energy_model}", modeltype)
             if df_errors_thz is not None:
                 model.model_save_csv(df_errors_thz, p_str, n_str, datlabel, f"errors_thz_{energy_model}", modeltype)
+        print("Modellierung abgeschlossen!")
   
     # -----------------------------------------------------------------------------------
     # Berechnungen zur Kubo-Greenwood-Formel
     # -----------------------------------------------------------------------------------
     if calc_kubo:
+        print("Berechnungen zur Kubo-Greenwood-Formel an jedem k-Punkt")
 
         if (df_mme is None): 
             raise ValueError("Weder 'analysis' noch 'load_csv' ist aktiv – es liegt kein DataFrame 'df_mme' vor!")
@@ -596,9 +599,6 @@ def run(cfg):
         eta_list = get_cfg("eta_list", required=True)
         t_list = get_cfg("t_list", required=True)
 
-        print(f"Berechnungen zur Kubo-Greenwood-Formel an jedem k-Punkt für: V_cell={unit_cell_volume}, lambdaP={lambdaP}")
-        
-        print(f"-- Berechnung der Leitfähigkeit")
         kubo_params = [omega_list, eta_list, t_list]
         df_sigma, df_k = make_kubo(df_mme, df_original, kubo_params, spin_degeneracy, bandnumbers, unit_cell_volume, lambdaP)
         # Dataframe als csv-Datei speichern
@@ -606,3 +606,5 @@ def run(cfg):
         # Dataframe df_k als csv-Datei speicher, falls nur eine Kombination eta, omega, temperature berechnet wurde
         if df_k is not None:
             model.model_save_csv(df_k, p_str, n_str, datlabel, "df_sigma_k", modeltype)
+
+        print("Berechnung zur Kubo-Greenwood-Formel abgeschlossen!")
