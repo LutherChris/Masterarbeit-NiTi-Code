@@ -37,4 +37,4 @@ Main parameters for activating the code blocks are `highlighted`.
 | Parameter | Data type | Description | Example |
 | ---------------- | --------- | ----------------------------------------------- | -------- |
 | `analysis` | (bool) | Activates the loading and analysis of the data <br> - optional; default: False | False |
-| bandnumbers | (list) | List of bands selected for the plot<br>- If exactly two bands are chosen, the difference is calculated.<br>- Note: counting starts at 0. <br> - required of analysis=True | [14, 15] |
+| bandnumbers | (list) | List of bands selected for the plot<br>- If exactly two bands are chosen, the difference is calculated.<br>- Note: counting starts at 0 <br> - required of analysis=True | [14, 15] |

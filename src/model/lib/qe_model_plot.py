@@ -703,7 +703,8 @@ def model_4Dplots(p: list,
 
     # Colorbar allgemein
     #cbar_ax = fig.add_axes([0.8, 0.15, 0.03, 0.6]) # Punkt1, Punkt2
-    cbar_ax = fig.add_axes([0.86, 0.15, 0.03, 0.6]) # Punkt3
+    #cbar_ax = fig.add_axes([0.86, 0.15, 0.03, 0.6]) # Punkt3
+    cbar_ax = fig.add_axes([0.8, 0.15, 0.03, 0.6])
 
     cbar = fig.colorbar(im, cax=cbar_ax)
     cbar.formatter.set_scientific(True)

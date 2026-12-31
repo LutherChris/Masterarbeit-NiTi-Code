@@ -1,4 +1,5 @@
 import matplotlib.pyplot as plt
+import lib.config as config
 # --------------------------------------------------------------------------------------
 import lib.qe_fermi as bands
 from lib.plot_config import FIGWIDTH, HFACTOR, DATEIENNAME, SHOW, SAVE, PLOT_SETTINGS
@@ -28,6 +29,7 @@ def run(cfg):
     y_lim = get_cfg("y_lim", False)
 
     # Erstellung eines Padas-Dataframes aus dem gnufile
+    gnufile = config.path_gnufile(gnufile)
     df_list = bands.open_bands_and_split(gnufile)
 
     # Plot der Energiebänder

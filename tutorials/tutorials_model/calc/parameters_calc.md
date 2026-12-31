@@ -22,13 +22,13 @@ Main parameters for activating code blocks are `highlighted`.
 
 | Parameter | Data type | Description | Example |
 | --- | --- | --- | --- |
-| u | (list) | Unit vector of the central line through origin around which rotation occurs <br> - required if plot_grid=True | (1, 0, 0); u / np.linalg.norm(u) |
-| a | (list) | Unit vector for initial path orthogonal to u <br> - required if plot_grid=True | (0, 1, 0); a / np.linalg.norm(a) |
-| v | (list) | Shift vector for initial path <br> - required if plot_grid=True | (0, 0, 0) |
-| R | (float) | Radius for unit vector u <br> - required if plot_grid=True | 0.343927 |
-| r | (float) | Radius for unit vector a <br> - required if plot_grid=True | 0.2 |
-| phi_steps | (int) | Number of intermediate paths between $0^\circ$ and $180^\circ$ <br> - required if plot_grid=True | 20 |
-| bandnumbers | (list) | Selection of bands for reading the QE XML file <br> - required if analysis=True or calc_kubu=True| (14, 15) |
+| u | (list) | Unit vector of the central line through origin around which rotation occurs <br> - optional: default: None | (1, 0, 0); u / np.linalg.norm(u) |
+| a | (list) | Unit vector for initial path orthogonal to u <br> - optional: default: None | (0, 1, 0); a / np.linalg.norm(a) |
+| v | (list) | Shift vector for initial path <br> - optional: default: None | (0, 0, 0) |
+| R | (float) | Radius for unit vector u <br> - optional: default: None | 0.343927 |
+| r | (float) | Radius for unit vector a <br> - optional: default: None | 0.2 |
+| phi_steps | (int) | Number of intermediate paths between $0^\circ$ and $180^\circ$ <br> - optional: default: None | 20 |
+| bandnumbers | (list) | Selection of bands for reading the QE XML file <br> - required if analysis=True or calc_kubu=True <br>- Note: counting starts at 0| (14, 15) |
 
 ## From path determination
 

@@ -2,8 +2,11 @@ import os
 import os.path
 
 # ##################################################################
-prefix = "B2_fermi"
-main_directory = f"/home/chris/VS_code/Masterarbeit-NiTi-Code/examples/B2_uspp"
+#prefix = "B2_fermi"
+#main_directory = f"/home/chris/VS_code/Masterarbeit-NiTi-Code/examples/B2_uspp"
+
+prefix = "nitiB19_fermi"
+main_directory = f"/home/chris/nitiB19_uspp"
 
 ####################################################################
 qe_working_directory = main_directory + f"/{prefix}"

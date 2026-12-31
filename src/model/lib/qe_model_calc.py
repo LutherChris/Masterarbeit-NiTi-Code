@@ -1151,15 +1151,117 @@ def plot_cube(ax,
 
     return ax
 
+def plot_b19(ax,
+             alpha=0.1,
+             face_color='cyan',
+             edge_color='k',
+             edge_width=1.5,
+             edges=True,
+             labels=True,
+             label_color='black'):
+    """
+    Zeichnet die 3D-Brillouin-Zone aus dem Bild mit optional transparenten
+    Flächen, sichtbaren Kanten und Beschriftungen aller Symmetriepunkte.
+
+    Args:
+        ax:             Achse aus Matplotlib
+        alpha:          Transparenz der Flächen (0 = durchsichtig, 1 = undurchsichtig)
+        face_color:     Farbe der Flächen
+        edge_color:     Farbe der Kanten
+        edge_width:     Linienstärke der Kanten
+        edges:          Sollen die Kanten gezeichnet werden?
+        labels:         Sollen alle Symmetriepunkte beschriftet werden?
+        label_color:    Farbe der Punktmarkierungen und Beschriftungen
+    Return:
+        ax
+    """
+    v = [
+        [-0.4664256176, -0.3939746861,  0.5],  #  0: M4 (oben)
+        [-0.5335743824,  0.3939746861,  0.5],  #  1: M2 (oben)
+        [-0.4664256176,  0.6060253139,  0.5],  #  2: M  (oben)
+        [ 0.4664256176,  0.3939746861,  0.5],  #  3: M4_rot
+        [ 0.5335743824, -0.3939746861,  0.5],  #  4: M2_rot
+        [ 0.4664256176, -0.6060253139,  0.5],  #  5: M_rot
+        [-0.4664256176, -0.3939746861, -0.5],  #  6: M4 (unten)
+        [-0.5335743824,  0.3939746861, -0.5],  #  7: M2 (unten)
+        [-0.4664256176,  0.6060253139, -0.5],  #  8: M  (unten)
+        [ 0.4664256176,  0.3939746861, -0.5],  #  9: M4_rot
+        [ 0.5335743824, -0.3939746861, -0.5],  # 10: M2_rot
+        [ 0.4664256176, -0.6060253139, -0.5],  # 11: M_rot
+    ]
+
+    faces = [
+        [v[0], v[1], v[7], v[6]],
+        [v[1], v[2], v[8], v[7]],
+        [v[2], v[3], v[9], v[8]],
+        [v[3], v[4], v[10], v[9]],
+        [v[4], v[5], v[11], v[10]],
+        [v[5], v[0], v[6], v[11]],
+        [v[0], v[1], v[2], v[3], v[4], v[5]],
+        [v[6], v[7], v[8], v[9], v[10], v[11]],
+    ]
+
+    # Flächen (wenn alpha > 0 oder face_color angegeben)
+    if alpha > 0:
+        cube = Poly3DCollection(
+            faces,
+            alpha=alpha,
+            facecolor=face_color,
+            edgecolor='none',  # Kanten separat zeichnen
+        )
+        ax.add_collection3d(cube)
+
+    # Kanten zeichnen:
+    if edges:
+        edge_indices = [
+            (0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 0),
+            (6, 7), (7, 8), (8, 9), (9, 10), (10, 11), (11, 6),
+            (0, 6), (1, 7), (2, 8), (3, 9), (4, 10), (5, 11),
+        ]
+        for s, e in edge_indices:
+            ax.plot(
+                [v[s][0], v[e][0]],
+                [v[s][1], v[e][1]],
+                [v[s][2], v[e][2]],
+                color=edge_color,
+                linewidth=edge_width,
+                zorder=10,
+            )
+
+    # Symmetriepunkte aus der Tabelle markieren und beschriften
+    if labels:
+        symmetry_points = {
+            'C':     ( 0.5000000000,  0.0000000000, 0.5000000000),
+            'C2':    (-0.5000000000,  0.0000000000, 0.5000000000),
+            'D':     ( 0.0000000000,  0.5000000000, 0.5000000000),
+            'D2':    ( 0.0000000000, -0.5000000000, 0.5000000000),
+            'E':     (-0.5000000000,  0.5000000000, 0.0000000000),
+            'H':     (-0.4664256176,  0.6060253139, 0.0000000000),
+            'H2':    (-0.5335743824,  0.3939746861, 0.0000000000),
+            'H4':    (-0.4664256176, -0.3939746861, 0.0000000000),
+            'M':     (-0.4664256176,  0.6060253139, 0.5000000000),
+            'M2':    (-0.5335743824,  0.3939746861, 0.5000000000),
+            'M4':    (-0.4664256176, -0.3939746861, 0.5000000000),
+        }
+
+        for name, (x, y, z) in symmetry_points.items():
+            ax.scatter(x, y, z, color=label_color, s=25, zorder=15)
+            text = r'$\Gamma$' if name == 'Gamma' else name
+            z_offset = 0.03 if name == 'E' else 0.0
+            ax.text(x, y, z + z_offset, f' {text}', color=label_color, fontsize=9, zorder=20)
+
+    return ax
+
 def plot_grid(grid: list,
               k0: list,
-              u: list,
-              R: float,
-              a: list,
-              r: float,
-              v: list,
-              phi_steps: int,
-              title: str):
+              title: str,
+              u: list=None,
+              R: float=None,
+              a: list=None,
+              r: float=None,
+              v: list=None,
+              phi_steps: int=None,
+              center_grid: bool=False):
     """
     - verwendet die Funktionen calc_coords und plot_cube als Hilfsfunktionen
  
@@ -1175,51 +1277,61 @@ def plot_grid(grid: list,
         v:          (vx, vy, vz) - Verschiebevektor für den Anfangspfad
         phi_steps:  Anzahl der Zwischenpfade zwischen 0° und 180°
         title:      Titel der Abbildung
+        center_grid: Wird aktiviert, wenn das Gitter im Koordinatenursprung {x,y,z} geplottet wird.
     """
     k0 = np.array(k0)
-    uvec = np.multiply(np.array(u), R)
-    vvec = np.array(v)
-    vecs, _, _, _, _ = calc_coords(u, R, a, r, v, phi_steps, 3, 0, 360)
     
+
     fig = plt.figure(figsize=(FIGWIDTH,FIGWIDTH*HFACTOR))
     ax = fig.add_subplot(projection='3d')
 
-    ax.plot([0,uvec[0]], [0,uvec[1]], [0,uvec[2]], "o", color="red")
-    ax.plot([0,uvec[0]], [0,uvec[1]], [0,uvec[2]], "-", color="black")
-    ax.plot([uvec[0]+vvec[0]], [uvec[1]+vvec[1]], [uvec[2]+vvec[2]], "o", color="red")
-    ax.plot([uvec[0],uvec[0]+vvec[0]], [uvec[1],uvec[1]+vvec[1]], [uvec[2],uvec[2]+vvec[2]], "-", color="black")
-    ax.plot([k0[0]], [k0[1]], [k0[2]], "o", color="lime")
-    ax.plot([uvec[0]+vvec[0], k0[0]], [uvec[1]+vvec[1], k0[1]], [uvec[2]+vvec[2], k0[2]], "-", color="black")
+    if all(param is not None for param in (u, R, a, r, v, phi_steps)): 
+        uvec = np.multiply(np.array(u), R)
+        vvec = np.array(v)
+        ax.plot([0,uvec[0]], [0,uvec[1]], [0,uvec[2]], "o", color="red")
+        ax.plot([0,uvec[0]], [0,uvec[1]], [0,uvec[2]], "-", color="black")
+        ax.plot([uvec[0]+vvec[0]], [uvec[1]+vvec[1]], [uvec[2]+vvec[2]], "o", color="red")
+        ax.plot([uvec[0],uvec[0]+vvec[0]], [uvec[1],uvec[1]+vvec[1]], [uvec[2],uvec[2]+vvec[2]], "-", color="black")
+        ax.plot([k0[0]], [k0[1]], [k0[2]], "o", color="lime")
+        ax.plot([uvec[0]+vvec[0], k0[0]], [uvec[1]+vvec[1], k0[1]], [uvec[2]+vvec[2], k0[2]], "-", color="black")
 
-    # Würfel
-    plot_cube(ax, (-0.5, 0.5), alpha=0.0, face_color='cyan', edge_color='black', edge_width=0.5)
+        # Anfangspfad
+        vecs, _, _, _, _ = calc_coords(u, R, a, r, v, phi_steps, 3, 0, 360)
 
-    # Anfangspfad
-    array = vecs[0]
-    x_data = [array[0][0], array[1][0]]
-    y_data = [array[0][1], array[1][1]]
-    z_data = [array[0][2], array[1][2]]
-    ax.plot(x_data, y_data, z_data, "o", color="blue")
-    ax.plot(x_data, y_data, z_data, "-", color="blue")
-
-    # gedrehte Pfade
-    for array in vecs[1:]:
+        array = vecs[0]
         x_data = [array[0][0], array[1][0]]
         y_data = [array[0][1], array[1][1]]
         z_data = [array[0][2], array[1][2]]
-        ax.plot(x_data, y_data, z_data, "o", color="black")
-        ax.plot(x_data, y_data, z_data, "-", color="black")
+        ax.plot(x_data, y_data, z_data, "o", color="blue")
+        ax.plot(x_data, y_data, z_data, "-", color="blue")
+
+        # gedrehte Pfade
+        for array in vecs[1:]:
+            x_data = [array[0][0], array[1][0]]
+            y_data = [array[0][1], array[1][1]]
+            z_data = [array[0][2], array[1][2]]
+            ax.plot(x_data, y_data, z_data, "o", color="black")
+            ax.plot(x_data, y_data, z_data, "-", color="black")
+
+    # Würfel
+    if not center_grid:
+        #plot_cube(ax, (-0.5, 0.5), alpha=0.0, face_color='cyan', edge_color='black', edge_width=0.5)
+        # B19'
+        plot_b19(ax, alpha=0.0, face_color='cyan', edge_color='black', edge_width=0.5)
 
     # k_grid
     ax.scatter(grid[:, 0], grid[:, 1], grid[:, 2], **SCATTER_CONFIG)
 
-    ax.set(xlabel="x", ylabel="y", zlabel="z")
-    #ax.axis('off')
-    ax.set_box_aspect((1, 1, 1))
-    ax.set_xlim(-0.5, 0.5)
-    ax.set_ylim(-0.5, 0.5)
-    ax.set_zlim(-0.5, 0.5)
+    if center_grid:
+        ax.set(xlabel="x", ylabel="y", zlabel="z")
+    else:
+        ax.set(xlabel=r"$\vec{k}_x$", ylabel=r"$\vec{k}_y$", zlabel=r"$\vec{k}_z$")
+        ax.set_xlim(-0.6, 0.6)
+        ax.set_ylim(-0.6, 0.6)
+        ax.set_zlim(-0.6, 0.6)
 
+    #ax.axis('off')
+    #ax.set_box_aspect((1, 1, 1))
     #ax.view_init(elev=31, azim=144) # Punkt 1
     #ax.view_init(elev=35.26, azim=45) # Punkt 2
 
@@ -1264,7 +1376,7 @@ def change_config_namelist(path_in: str,
     for line in file_lines:
         if re.search(namelist, line):
             part = line.split("= ")
-            new_line = str(part[0])+"= "+str(new_value)+"\n"
+            new_line = str(part[0])+"= "+str(new_value)
             print(f"----> {line} > {new_line}")
             new_lines.append(new_line)
             continue       

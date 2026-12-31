@@ -153,19 +153,19 @@ def run(cfg):
         # -------------------------------------------------------------------------------
         if plot_grid:
 
-            plot_u = get_cfg("u", required=True)
-            plot_a = get_cfg("a", required=True)
-            plot_v = get_cfg("v", required=True)
-            plot_R = get_cfg("R", required=True)
-            plot_r = get_cfg("r", required=True)
-            plot_phi_steps = get_cfg("phi_steps", required=True)
+            plot_u = get_cfg("u", None)
+            plot_a = get_cfg("a", None)
+            plot_v = get_cfg("v", None)
+            plot_R = get_cfg("R", None)
+            plot_r = get_cfg("r", None)
+            plot_phi_steps = get_cfg("phi_steps", None)
 
             # Unterscheidung für verschiedene Titel
             if rotation:
-                model.plot_grid(k_grid, k0, plot_u, plot_R, plot_a, plot_r, plot_v, plot_phi_steps, "k-Gitter gedreht")
+                model.plot_grid(k_grid, k0, "k-Gitter (skaliert); gedreht", plot_u, plot_R, plot_a, plot_r, plot_v, plot_phi_steps)
             else:
-                model.plot_grid(k_grid, k0, plot_u, plot_R, plot_a, plot_r, plot_v, plot_phi_steps, "k-Gitter für QE")
-            model.plot_grid(k_grid_center, k0, plot_u, plot_R, plot_a, plot_r, plot_v, plot_phi_steps, "k-Gitter im Koordinatenursprung")
+                model.plot_grid(k_grid, k0, "k-Gitter für QE (skaliert)", plot_u, plot_R, plot_a, plot_r, plot_v, plot_phi_steps)
+            model.plot_grid(k_grid_center, k0, "k-Gitter im Koordinatenursprung \{x,y,z\} (skaliert)", plot_u, plot_R, plot_a, plot_r, plot_v, plot_phi_steps, center_grid=True)
         print(f"Gitter erfolgreich definiert!")
         return k_grid, k_grid_center, coords, t_grid, v_grid, dV_list
 
@@ -457,7 +457,8 @@ def run(cfg):
         
         df = make_analysis_energy(p, p_str, n_str, k_grid_center, t_grid, v_grid, dV_list, bandnumbers, pca, find_intersection)
         df_mme = make_analysis_mme(p_str, n_str, bandnumbers)
-        df = make_merge_and_cut(df, p_str, n_str, df_mme, coord_system, cut_df_for_fit, no_000, mme_statistics)
+        if df_mme is not None:
+            df = make_merge_and_cut(df, p_str, n_str, df_mme, coord_system, cut_df_for_fit, no_000, mme_statistics)
         print("Analyse und Anpassungen abgeschlossen!")
 
     # -----------------------------------------------------------------------------------
