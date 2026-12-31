@@ -1285,7 +1285,7 @@ def plot_grid(grid: list,
     fig = plt.figure(figsize=(FIGWIDTH,FIGWIDTH*HFACTOR))
     ax = fig.add_subplot(projection='3d')
 
-    if all(param is not None for param in (u, R, a, r, v, phi_steps)): 
+    if all(param is not None for param in (u, R, a, r, v, phi_steps)) and not center_grid: 
         uvec = np.multiply(np.array(u), R)
         vvec = np.array(v)
         ax.plot([0,uvec[0]], [0,uvec[1]], [0,uvec[2]], "o", color="red")
